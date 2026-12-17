@@ -1,0 +1,2847 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>火柴人格鬥</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; overflow: hidden; background: #14101f; color: #fff7ea;
+    font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  }
+  button { font-family: inherit; cursor: pointer; }
+  #app { position: relative; height: 100%; height: 100dvh; display: flex; flex-direction: column; max-width: 1100px; margin: 0 auto; }
+
+  /* ---------- HUD ---------- */
+  #hud {
+    flex: 0 0 auto; padding: 8px 10px 6px; background: linear-gradient(180deg, #1d1730, #171226);
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 8px; z-index: 5;
+  }
+  .side { min-width: 0; }
+  .side.right { text-align: right; }
+  .name-row { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 14px; letter-spacing: .04em; white-space: nowrap; }
+  @media (max-width: 520px) {
+    .name-row { font-size: 12px; gap: 4px; }
+    .sysbtn { min-width: 0; padding: 2px 6px; font-size: 11px; }
+    #timerBox { min-width: 0; }
+  }
+  .side.right .name-row { flex-direction: row-reverse; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+  .dot.blue { background: #38b6ff; } .dot.red { background: #ff4d4d; }
+  .pips { display: flex; gap: 4px; margin-left: auto; }
+  .side.right .pips { margin-left: 0; margin-right: auto; flex-direction: row-reverse; }
+  .pip { width: 11px; height: 11px; border-radius: 50%; border: 2px solid rgba(255,247,234,.55); }
+  .pip.on { background: #ffd23f; border-color: #ffd23f; box-shadow: 0 0 8px rgba(255,210,63,.8); }
+  .hpbar {
+    margin-top: 4px; height: 16px; border-radius: 4px; overflow: hidden; position: relative;
+    background: #3a1020; border: 2px solid rgba(255,247,234,.85); transform: skewX(-12deg);
+  }
+  .side.right .hpbar { transform: skewX(12deg); }
+  .hpfill { position: absolute; inset: 0; transform-origin: left center; background: linear-gradient(180deg,#ffe259,#ffa751); }
+  .side.right .hpfill { transform-origin: right center; }
+  .hpghost { position: absolute; inset: 0; transform-origin: left center; background: rgba(255,80,80,.85); transition: transform .7s ease .25s; }
+  .side.right .hpghost { transform-origin: right center; }
+  @keyframes enpulse { from { filter: brightness(1);} to { filter: brightness(1.45);} }
+  #timerBox { text-align: center; min-width: 58px; }
+  #timer {
+    font-size: 30px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums;
+    background: #0d0a18; border: 2px solid rgba(255,247,234,.8); border-radius: 10px; padding: 4px 6px 6px;
+  }
+  #timer.low { color: #ff5a5a; border-color: #ff5a5a; animation: tpulse .5s ease-in-out infinite alternate; }
+  @keyframes tpulse { from { transform: scale(1);} to { transform: scale(1.08);} }
+  #roundLabel { font-size: 11px; font-weight: 700; letter-spacing: .22em; margin-top: 4px; opacity: .85; }
+  #sysBtns { display: flex; gap: 6px; justify-content: center; margin-top: 5px; }
+  .sysbtn {
+    min-height: 32px; min-width: 40px; padding: 2px 8px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    background: rgba(255,255,255,.1); color: #fff7ea; border: 1px solid rgba(255,255,255,.35);
+  }
+  .sysbtn:active { background: rgba(255,255,255,.25); }
+  .sysbtn.on { background: rgba(255,210,63,.85); color: #2a1a05; border-color: #ffd23f; }
+
+  /* ---------- Stage ---------- */
+  #stageWrap { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; background: #241a3d; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #banner {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 4;
+    font-weight: 900; letter-spacing: .06em; text-align: center; opacity: 0;
+  }
+  #banner span {
+    font-size: clamp(44px, 13vw, 96px); color: #fff7ea; -webkit-text-stroke: 2px rgba(20,10,0,.35);
+    text-shadow: 0 4px 0 #c62f3b, 0 8px 24px rgba(0,0,0,.55); transform: scale(.6);
+  }
+  #banner.show { opacity: 1; }
+  #banner.show span { animation: bannerpop .45s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes bannerpop { from { transform: scale(2.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .combo {
+    position: absolute; top: 12%; z-index: 4; pointer-events: none; font-weight: 900; opacity: 0;
+    font-size: clamp(22px, 6vw, 38px); color: #ffd23f; text-shadow: 0 3px 0 #b45309, 0 6px 16px rgba(0,0,0,.5);
+    transform: rotate(-4deg);
+  }
+  #comboL { left: 4%; } #comboR { right: 4%; transform: rotate(4deg); text-align: right; }
+  .combo.show { opacity: 1; }
+  .combo.pop { animation: combopop .18s ease-out; }
+  @keyframes combopop { 0% { scale: 1.45; } 100% { scale: 1; } }
+
+  /* ---------- Controls ---------- */
+  #controls {
+    flex: 0 0 auto; z-index: 5; padding: 8px 10px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background: linear-gradient(180deg, #171226, #120e20);
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 10px;
+  }
+  .cluster { display: flex; flex-direction: column; gap: 8px; }
+  .cluster.left { align-items: flex-start; gap: 14px; }
+  .cluster.left .dash-row { width: 100%; justify-content: flex-end; }
+  .cluster.right { align-items: flex-end; }
+  .btn-row { display: flex; gap: 10px; }
+  .pad {
+    width: 62px; height: 62px; border-radius: 50%; border: 2px solid rgba(255,247,234,.4);
+    background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.22), rgba(255,255,255,.05) 65%);
+    color: #fff7ea; font-size: 15px; font-weight: 900; touch-action: none; padding: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15;
+  }
+  .pad small { font-size: 9px; font-weight: 700; opacity: .7; letter-spacing: .06em; margin-top: 2px; }
+  .pad.big { width: 82px; height: 82px; font-size: 18px; }
+  .pad.pressed { background: radial-gradient(circle at 35% 30%, rgba(255,210,63,.75), rgba(255,123,57,.45) 70%); border-color: #ffd23f; transform: scale(.94); }
+  .pad.small-atk { border-color: rgba(56,182,255,.85); background: radial-gradient(circle at 35% 30%, rgba(56,182,255,.35), rgba(56,182,255,.08) 68%); }
+  .pad.big-atk { border-color: rgba(255,123,57,.9); background: radial-gradient(circle at 35% 30%, rgba(255,123,57,.38), rgba(255,80,60,.08) 68%); }
+  .pad.block-btn { border-color: rgba(125,215,255,.85); background: radial-gradient(circle at 35% 30%, rgba(125,215,255,.32), rgba(125,215,255,.06) 68%); }
+  .pad.jump-btn { border-color: rgba(124,255,178,.8); background: radial-gradient(circle at 35% 30%, rgba(124,255,178,.28), rgba(124,255,178,.05) 68%); }
+  /* Dash sits below jump, diagonally away from guard to avoid mistaps.
+     The ::after ring extends the hit area past the visible circle. */
+  .pad.dash-btn {
+    width: 74px; height: 74px; font-size: 17px; position: relative;
+    border-color: rgba(255,158,79,.95);
+    background: radial-gradient(circle at 35% 30%, rgba(255,158,79,.42), rgba(255,110,50,.10) 68%);
+  }
+  .pad.dash-btn::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
+  /* Guard queued during attack/recoil: stance opens the instant stun ends */
+  .pad.guard-queued {
+    border-color: #a5f3fc; color: #ecfeff;
+    background: radial-gradient(circle at 50% 42%, rgba(125,249,255,.9), rgba(56,182,255,.65) 72%);
+    box-shadow: 0 0 22px rgba(125,249,255,.9), 0 0 44px rgba(56,182,255,.55);
+  }
+  /* Juggle window: attack buttons glow green — jump/dash and strike */
+  .pad.juggle-ready {
+    border-color: #86efac; color: #ecfdf5;
+    background: radial-gradient(circle at 50% 42%, rgba(134,239,172,.95), rgba(34,197,94,.8) 72%);
+    box-shadow: 0 0 26px rgba(74,222,128,.95), 0 0 54px rgba(34,197,94,.6);
+    animation: counterpulse .2s ease-in-out infinite alternate;
+  }
+  /* Counter window: attack buttons glow gold — press NOW */
+  .pad.counter-ready {
+    border-color: #ffe259; color: #fff3c4;
+    background: radial-gradient(circle at 50% 42%, rgba(255,226,89,.95), rgba(255,158,47,.75) 72%);
+    box-shadow: 0 0 26px rgba(255,210,63,.95), 0 0 54px rgba(255,158,47,.6);
+    animation: counterpulse .22s ease-in-out infinite alternate;
+  }
+  @keyframes counterpulse { from { transform: scale(1); } to { transform: scale(1.09); } }
+  /* Counter-counter window (blocked a counter): cyan glow instead of gold */
+  .pad.counter2-ready {
+    border-color: #a5f3fc; color: #ecfeff;
+    background: radial-gradient(circle at 50% 42%, rgba(125,249,255,.95), rgba(56,182,255,.8) 72%);
+    box-shadow: 0 0 26px rgba(125,249,255,.95), 0 0 54px rgba(56,182,255,.65);
+    animation: counterpulse .22s ease-in-out infinite alternate;
+  }
+  /* 3+ chain counter window: magenta, stronger glow */
+  .pad.counter3-ready {
+    border-color: #f5d0fe; color: #fdf4ff;
+    background: radial-gradient(circle at 50% 42%, rgba(240,171,252,.98), rgba(192,38,211,.85) 72%);
+    box-shadow: 0 0 34px rgba(232,121,249,1), 0 0 72px rgba(192,38,211,.75);
+    animation: counterpulse .16s ease-in-out infinite alternate;
+  }
+  /* Chain counter level, shown while a counter exchange is live */
+  #chainCounter {
+    position: absolute; top: 15%; left: 50%; transform: translateX(-50%) rotate(-3deg);
+    z-index: 4; pointer-events: none; font-weight: 900; letter-spacing: .08em;
+    font-size: clamp(26px, 7vw, 44px); color: #a5f3fc; opacity: 0; white-space: nowrap;
+    text-shadow: 0 3px 0 rgba(8,80,110,.9), 0 0 22px rgba(125,249,255,.85), 0 6px 18px rgba(0,0,0,.5);
+    transition: opacity .15s ease;
+  }
+  #chainCounter.show { opacity: 1; }
+  #chainCounter.lv3 {
+    font-size: clamp(32px, 8.5vw, 54px); color: #f5d0fe;
+    text-shadow: 0 3px 0 rgba(112,26,117,.95), 0 0 30px rgba(232,121,249,.95), 0 6px 20px rgba(0,0,0,.55);
+  }
+  #chainCounter.lv4 {
+    font-size: clamp(38px, 10vw, 64px); color: #ffe4e6;
+    text-shadow: 0 3px 0 rgba(136,19,55,.95), 0 0 38px rgba(251,113,133,1), 0 6px 22px rgba(0,0,0,.6);
+  }
+
+  /* ---------- Gyro tilt indicator ---------- */
+  #tiltBar {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 4;
+    width: 190px; height: 26px; border-radius: 999px; pointer-events: none;
+    background: linear-gradient(90deg, rgba(56,182,255,.35), rgba(255,255,255,.10) 42%, rgba(255,255,255,.10) 58%, rgba(255,90,90,.35));
+    border: 1px solid rgba(255,247,234,.4);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 12px;
+    font-size: 11px; font-weight: 900; color: rgba(255,247,234,.85);
+  }
+  #tiltBar[hidden] { display: none; }
+  #tiltBar::before {
+    content: ""; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 2px;
+    background: rgba(255,247,234,.55); transform: translateX(-50%);
+  }
+  #tiltDot {
+    position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+    border-radius: 50%; background: #fff7ea; border: 2px solid rgba(20,14,40,.6);
+    box-shadow: 0 2px 6px rgba(0,0,0,.45);
+  }
+  #tiltDot.active { background: #ffd23f; }
+  /* Dash-hold threshold ticks at ±26° (dot travels 2.7px per degree) */
+  .tiltTick {
+    position: absolute; top: 2px; bottom: 2px; width: 3px; border-radius: 2px;
+    background: #ff9e4f; box-shadow: 0 0 6px rgba(255,158,79,.9); pointer-events: none;
+  }
+  .tiltTick.l { left: calc(50% - 71px); } .tiltTick.r { left: calc(50% + 68px); }
+  #tiltDot.dashzone { background: #ff9e4f; box-shadow: 0 0 12px rgba(255,158,79,1); }
+  #tiltBar.flash { border-color: #ffd23f; box-shadow: 0 0 18px rgba(255,210,63,.95); }
+  .gyro-status { margin: 8px auto 0; font-size: 12px; line-height: 1.6; opacity: .85; font-weight: 500; max-width: 440px; min-height: 19px; }
+
+  /* ---------- Overlays ---------- */
+  .overlay {
+    position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+    background: rgba(13,9,26,.62); backdrop-filter: blur(2px); padding: 14px; overflow-y: auto;
+  }
+  .overlay[hidden] { display: none; }
+  .panel {
+    width: min(520px, 100%); max-height: 100%; overflow-y: auto; border-radius: 18px; padding: 20px 20px 18px;
+    background: linear-gradient(165deg, rgba(38,28,66,.97), rgba(22,16,40,.97));
+    border: 1px solid rgba(255,210,63,.35); box-shadow: 0 24px 60px rgba(0,0,0,.55); text-align: center;
+  }
+  .panel h1 { margin: 0; font-size: clamp(34px, 9vw, 52px); font-weight: 900; letter-spacing: .08em; }
+  .panel h1 .b { color: #38b6ff; } .panel h1 .r { color: #ff5a5a; }
+  .tagline { margin: 6px 0 0; font-size: 13px; opacity: .85; font-weight: 500; }
+  .group-label { margin: 16px 0 8px; font-size: 12px; font-weight: 900; letter-spacing: .3em; color: #ffd23f; }
+  .seg { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .seg button {
+    min-height: 44px; padding: 8px 18px; border-radius: 999px; font-size: 15px; font-weight: 900;
+    background: rgba(255,255,255,.08); color: #fff7ea; border: 2px solid rgba(255,255,255,.25);
+  }
+  .seg button.sel { background: #ffd23f; color: #2a1a05; border-color: #ffd23f; }
+  .seg button[data-diff="hell"] { border-color: rgba(255,77,77,.75); color: #ffb3b3; }
+  .seg button[data-diff="hell"].sel { background: linear-gradient(180deg,#ff5a5a,#c62f3b); color: #fff7ea; border-color: #ff8a8a; }
+  .seg .stage-opt { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 8px 9px; border-radius: 14px; font-size: 14px; }
+  .stage-opt .swatch { width: 66px; height: 38px; border-radius: 9px; border: 2px solid rgba(255,255,255,.35); }
+  .stage-opt.sel .swatch { border-color: #ffd23f; }
+  .sw-sunset { background: linear-gradient(180deg,#3b2a6b 0%,#c94f6d 45%,#ff9e4f 72%,#5b2a3a 73%,#3a1d2e 100%); }
+  .sw-night { background: linear-gradient(180deg,#070b24 0%,#16235c 55%,#2b3a7a 72%,#101736 73%,#0a0f28 100%); }
+  .sw-bamboo { background: linear-gradient(180deg,#bfe8c8 0%,#6fbf7f 55%,#3d8b57 72%,#2c5f3d 73%,#1e4630 100%); }
+  .howto {
+    margin: 16px auto 0; text-align: left; font-size: 13px; line-height: 1.75; font-weight: 500;
+    background: rgba(255,255,255,.06); border-radius: 12px; padding: 10px 14px; max-width: 440px;
+  }
+  .howto b { color: #ffd23f; }
+  .big-btn {
+    margin-top: 18px; min-height: 56px; padding: 12px 44px; border: none; border-radius: 999px;
+    font-size: 20px; font-weight: 900; letter-spacing: .14em; color: #2a1a05;
+    background: linear-gradient(180deg,#ffe259,#ff9e4f); box-shadow: 0 8px 0 #b45309, 0 16px 28px rgba(0,0,0,.45);
+  }
+  .big-btn:active { transform: translateY(5px); box-shadow: 0 3px 0 #b45309; }
+  .ghost-btn {
+    margin-top: 12px; min-height: 46px; padding: 10px 26px; border-radius: 999px; font-size: 15px; font-weight: 900;
+    background: transparent; color: #fff7ea; border: 2px solid rgba(255,255,255,.4);
+  }
+  #resultTitle { font-size: clamp(36px, 10vw, 56px); }
+  #resultSub { font-size: 15px; opacity: .9; margin-top: 6px; font-weight: 700; }
+  .version { margin-top: 14px; font-size: 11px; opacity: .5; letter-spacing: .12em; }
+
+  /* Landscape phones: controls float over the arena corners */
+  @media (orientation: landscape) and (max-height: 540px) {
+    #hud { padding: 5px 10px 4px; }
+    #timer { font-size: 22px; }
+    #controls {
+      position: absolute; left: 0; right: 0; bottom: 0; background: transparent; pointer-events: none;
+      padding-bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    }
+    #controls .pad { pointer-events: auto; }
+    .pad.big { width: 64px; height: 64px; font-size: 15px; }
+    .pad.dash-btn { width: 60px; height: 60px; font-size: 14px; }
+    .cluster { gap: 6px; } .cluster.left { gap: 10px; } .btn-row { gap: 8px; }
+    .panel { padding: 12px 18px; }
+    .howto { display: none; }
+    .group-label { margin: 10px 0 6px; }
+  }
+  /* Short screens: compact the menu so the start button stays reachable */
+  @media (max-height: 860px) {
+    .overlay { padding-bottom: calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
+    .panel { padding: 14px 16px 12px; }
+    .panel h1 { font-size: clamp(28px, 7vw, 40px); }
+    .tagline { margin-top: 3px; }
+    .group-label { margin: 10px 0 6px; }
+    .seg button { min-height: 40px; padding: 6px 16px; }
+    .seg .stage-opt { padding: 6px 8px; }
+    .stage-opt .swatch { height: 30px; }
+    .gyro-status { margin-top: 5px; min-height: 0; }
+    .howto { margin-top: 10px; font-size: 12px; line-height: 1.55; padding: 8px 12px; }
+    .big-btn { margin-top: 12px; min-height: 50px; }
+    .version { margin-top: 8px; }
+  }
+  @media (max-width: 400px) {
+    .pad.big { width: 68px; height: 68px; font-size: 15px; }
+    .pad.dash-btn { width: 66px; height: 66px; font-size: 15px; }
+    .btn-row { gap: 8px; }
+    .name-row { font-size: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pad.counter-ready, #timer.low { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="side left">
+      <div class="name-row"><span class="dot blue"></span><span>你 · 藍方</span>
+        <span class="pips"><span class="pip" id="pipL0"></span><span class="pip" id="pipL1"></span></span></div>
+      <div class="hpbar"><div class="hpghost" id="ghostL"></div><div class="hpfill" id="hpL"></div></div>
+    </div>
+    <div id="timerBox">
+      <div id="timer">60</div>
+      <div id="roundLabel">第 1 回合</div>
+      <div id="sysBtns">
+        <button class="sysbtn" id="pauseBtn" aria-label="暫停">暫停</button>
+        <button class="sysbtn" id="soundBtn" aria-label="音效開關">音效開</button>
+        <button class="sysbtn" id="gyroBtn" aria-label="陀螺儀移動開關">陀螺儀關</button>
+      </div>
+    </div>
+    <div class="side right">
+      <div class="name-row"><span class="dot red"></span><span id="aiName">電腦 · 紅方</span>
+        <span class="pips"><span class="pip" id="pipR0"></span><span class="pip" id="pipR1"></span></span></div>
+      <div class="hpbar"><div class="hpghost" id="ghostR"></div><div class="hpfill" id="hpR"></div></div>
+    </div>
+  </header>
+
+  <main id="stageWrap">
+    <canvas id="game" aria-label="火柴人格鬥擂台"></canvas>
+    <div class="combo" id="comboL"></div>
+    <div class="combo" id="comboR"></div>
+    <div id="chainCounter" aria-live="polite"></div>
+    <div id="banner"><span id="bannerText"></span></div>
+    <div id="tiltBar" hidden><span>◀</span><span>▶</span><div class="tiltTick l"></div><div class="tiltTick r"></div><div id="tiltDot"></div></div>
+  </main>
+
+  <nav id="controls" aria-label="操作按鈕">
+    <div class="cluster left">
+      <div class="btn-row">
+        <button class="pad big block-btn" id="blockBtn" data-act="block" aria-label="防禦姿態持續零點七五秒，擋下攻擊後按攻擊反擊">防禦<small>0.75秒姿態</small></button>
+        <button class="pad big jump-btn" data-act="jump" aria-label="跳躍，輕點小跳、按住大跳">跳躍<small>V · 長按高跳</small></button>
+      </div>
+      <div class="btn-row dash-row">
+        <button class="pad dash-btn" id="dashBtn" data-act="dash" aria-label="衝刺，方向由傾斜決定，沒傾斜往面對方向，傾反方向為後退衝刺">衝刺<small>傾斜方向</small></button>
+      </div>
+    </div>
+    <div class="cluster right">
+      <div class="btn-row">
+        <button class="pad big small-atk" id="smallBtn" data-act="small" aria-label="小攻擊，連按三段">小攻擊<small>C · 三段</small></button>
+        <button class="pad big big-atk" id="bigBtn" data-act="big" aria-label="大攻擊，連按兩段">大攻擊<small>X · 兩段</small></button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Start menu -->
+  <div class="overlay" id="menuOverlay">
+    <div class="panel">
+      <h1><span class="b">火柴人</span><span class="r">格鬥</span></h1>
+      <p class="tagline">百變恰吉式操作 · 小攻擊三段 · 大攻擊兩段 · 防禦反擊</p>
+
+      <div class="group-label">電腦難度</div>
+      <div class="seg" id="diffSeg">
+        <button data-diff="easy">簡單</button>
+        <button data-diff="normal" class="sel">普通</button>
+        <button data-diff="hard">困難</button>
+        <button data-diff="hell">地獄</button>
+      </div>
+
+      <div class="group-label">場地</div>
+      <div class="seg" id="stageSeg">
+        <button class="stage-opt sel" data-stage="sunset"><span class="swatch sw-sunset"></span>夕陽擂台</button>
+        <button class="stage-opt" data-stage="night"><span class="swatch sw-night"></span>夜幕屋頂</button>
+        <button class="stage-opt" data-stage="bamboo"><span class="swatch sw-bamboo"></span>竹林晨光</button>
+      </div>
+      <div class="group-label">陀螺儀移動</div>
+      <p class="gyro-status" id="gyroStatus">左右傾斜手機移動，傾越多走越快。衝刺按左邊的衝刺鍵最準（方向看傾斜），也可快速甩向一邊，或傾過指示條上的橘色刻度停一下。</p>
+
+      <div class="howto">
+        <b>左手</b>防禦＋跳躍＋衝刺（衝刺在左下），<b>右手</b>小攻擊＋大攻擊，移動靠陀螺儀傾斜。<br>
+        <b>小攻擊 C</b>：前搖快，照節奏連按三段 CCC，第三段擊倒對手，收招破綻較大。<br>
+        <b>大攻擊 X</b>：前搖明顯、傷害高，判定距離約小攻擊 1.5 倍——邊緣距離大攻擊打得到、小攻擊揮空。連按兩段 XX，第二段踢飛；被擋會震退對方並削血（每段約 2–3 點，XX 全擋約 5 點），專治龜防禦，但揮空收招最慢、被抓懲罰最痛。XX 踢飛後對方浮空閃爍＋攻擊鍵發綠光，約 0.75 秒內跳躍攻擊或衝刺攻擊可追擊追加，總傷害約 30 點。<br>
+        <b>防禦</b>：按一下進入約 0.75 秒防禦姿態，時間到自動解除，放開再按才能重新防禦。看準對方起手再開，太早開會被騙。<br>
+        <b>反擊</b>：擋下攻擊後攻擊鍵發金光，約 0.55 秒內按小／大攻擊＝踏步發光反擊，距離越遠踏步越久、命中越晚。早按保證命中；拖到尾段才按，對方收招後能開防禦擋下你的反擊，再用青光「反上反」打回來——反擊也能被反！連續互反會顯示連反層數（反上反→3連反→4連反…），層數越高光效越強，連鎖不封頂。<br>
+        <b>段打騙反擊</b>：只打小攻擊第 1 段就停手，被擋的硬直最短；小攻擊一出招就可以立刻按防禦排隊（接觸前、被擋硬直期間按都行，不用抓尾段），防禦鍵發青光＝已排隊，僵直結束瞬間自動架起；若攻擊命中或揮空，收招後也會架起。電腦擋下後頭上冒金色驚嘆號＝反擊要來了，看到就按防禦。對方反擊按得晚，你就擋下反上反；按得早還是會被打中。貪打滿 CCC 被擋硬直最長，反擊必中。貼身段打也擋得下約四成反擊，站攻擊邊緣距離成功率更高（反擊踏步越遠命中越晚）；地獄電腦會貼身壓制，拉開邊緣距離仍是對策。<br>
+        <b>跳躍 V</b>：輕點小跳、按住大跳，空中也能出小／大攻擊；衝刺中攻擊＝跑攻。<br>
+        <b>衝刺</b>：按左邊的<b>衝刺鍵</b>最準，方向由當下傾斜決定——往對手傾＝前衝、往反方向傾＝後退衝刺、沒傾斜＝往面對方向衝，按下去會震動一下確認觸發。左拇指按衝刺、右拇指同時準備攻擊，跑攻和 XX 追擊都好接。也可以快速把手機甩向一邊，或傾斜超過下方指示條的橘色刻度並停約 0.16 秒（鍵盤 Shift／L，或連按兩下 A／D）。觸發時角色冒速度線和「衝刺！」字樣；用甩動／大角度觸發後，要把手機收回接近置中才能再衝，正常走位傾斜不會誤觸。<br>
+        <b>距離指示</b>：你腳下往面對方向有兩條線，<b>藍線＝小攻擊距離</b>，線尾的<b>金色段＝邊緣區</b>——對手站進金色段時線尾會發光並跳出「邊緣！」，這時出小攻擊就是邊緣段打（對方反擊踏步最遠、最好擋下反上反）。下方較淡的<b>橘線＝大攻擊距離</b>，對手在藍線外、橘線內時橘線會變亮，那是只有大攻擊打得到、小攻擊會揮空的距離。看線站位，不用再靠感覺猜。<br>
+        <b>鍵盤</b>：A/D 移動、V 跳、S 防禦、C 小攻擊、X 大攻擊、Shift／L 衝刺。<br>
+        <b>電腦會讀招</b>：一直重複同一招，電腦越容易預判防禦反擊；地獄難度不加血不加傷，強在反應、段打騙防禦、抓揮空後搖和距離控制，要變招、騙它先開防禦再打。
+      </div>
+
+      <button class="big-btn" id="startBtn">開始對戰</button>
+      <div class="version">v2.9 · 衝刺按鍵＋距離指示版</div>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="panel">
+      <h1 id="resultTitle">你贏了！</h1>
+      <p id="resultSub"></p>
+      <button class="big-btn" id="rematchBtn">再來一場</button><br>
+      <button class="ghost-btn" id="menuBtn">回主選單</button>
+    </div>
+  </div>
+
+  <!-- Pause -->
+  <div class="overlay" id="pauseOverlay" hidden>
+    <div class="panel">
+      <h1 style="font-size:34px">暫停</h1>
+      <button class="big-btn" id="resumeBtn">繼續對戰</button><br>
+      <button class="ghost-btn" id="gyroPauseBtn">陀螺儀移動：關</button><br>
+      <button class="ghost-btn" id="calibBtn">以目前角度校正</button><br>
+      <button class="ghost-btn" id="restartBtn">重新開始</button><br>
+      <button class="ghost-btn" id="quitBtn">回主選單</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= Canvas / virtual space ================= */
+  var wrap = document.getElementById('stageWrap');
+  var canvas = document.getElementById('game');
+  var ctx = canvas.getContext('2d');
+  var VW = 640, VH = 640, groundY = 540, DPR = 1;
+
+  function resize() {
+    var r = wrap.getBoundingClientRect();
+    var cw = Math.max(200, r.width), ch = Math.max(200, r.height);
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(cw * DPR);
+    canvas.height = Math.round(ch * DPR);
+    var oldVW = VW;
+    var aspect = cw / ch;
+    if (aspect < 1.05) { VW = 560; VH = Math.max(520, Math.min(780, VW / aspect)); }
+    else { VH = 540; VW = Math.max(720, Math.min(1060, VH * aspect)); }
+    groundY = VH - 84;
+    if (oldVW && fighters.length) {
+      fighters.forEach(function (f) { f.x = f.x / oldVW * VW; });
+    }
+  }
+
+  /* ================= Audio (synth) ================= */
+  var audioCtx = null, soundOn = true;
+  function ensureAudio() {
+    if (!audioCtx) {
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audioCtx = null; }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function tone(freqA, freqB, dur, type, vol, delay) {
+    if (!soundOn || !audioCtx) return;
+    var t = audioCtx.currentTime + (delay || 0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freqA, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, freqB), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noiseBurst(dur, filterFreq, vol, delay, type) {
+    if (!soundOn || !audioCtx) return;
+    var t = audioCtx.currentTime + (delay || 0);
+    var len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+    var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    var d = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    var src = audioCtx.createBufferSource(); src.buffer = buf;
+    var f = audioCtx.createBiquadFilter(); f.type = type || 'lowpass'; f.frequency.value = filterFreq;
+    var g = audioCtx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+    src.start(t);
+  }
+  var SFX = {
+    whoosh: function () { noiseBurst(0.10, 2200, 0.09, 0, 'bandpass'); },
+    whooshBig: function () { noiseBurst(0.22, 900, 0.16, 0, 'bandpass'); tone(140, 70, 0.18, 'sine', 0.12); },
+    counterReady: function () { tone(1318, 1318, 0.10, 'triangle', 0.18); tone(1760, 1760, 0.16, 'triangle', 0.18, 0.07); },
+    counterWarn: function () { tone(988, 659, 0.16, 'square', 0.10); tone(988, 659, 0.14, 'square', 0.08, 0.13); },
+    counter: function () { tone(660, 1980, 0.22, 'sawtooth', 0.12); tone(1568, 1568, 0.2, 'triangle', 0.2, 0.05); noiseBurst(0.28, 2400, 0.14, 0, 'bandpass'); },
+    punch: function () { noiseBurst(0.10, 900, 0.35); tone(160, 55, 0.12, 'sine', 0.4); },
+    kick: function () { noiseBurst(0.16, 600, 0.45); tone(120, 40, 0.2, 'sine', 0.55); },
+    block: function () { tone(720, 520, 0.08, 'square', 0.12); noiseBurst(0.06, 3200, 0.12, 0, 'highpass'); },
+    jump: function () { tone(300, 620, 0.16, 'sine', 0.10); },
+    dash: function () { noiseBurst(0.16, 1200, 0.12, 0, 'bandpass'); },
+    ko: function () { noiseBurst(0.7, 350, 0.7); tone(70, 26, 0.8, 'sine', 0.7); tone(523, 523, 0.18, 'triangle', 0.2, 0.35); tone(392, 392, 0.3, 'triangle', 0.2, 0.55); },
+    beep: function () { tone(880, 880, 0.09, 'square', 0.12); },
+    fight: function () { tone(660, 660, 0.12, 'square', 0.16); tone(990, 990, 0.22, 'square', 0.16, 0.13); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, f, 0.22, 'triangle', 0.2, i * 0.14); }); }
+  };
+
+  /* ================= Poses (x = forward, y = up from feet) ================= */
+  // [hip, chest, head, elbowF, handF, elbowB, handB, kneeF, footF, kneeB, footB]
+  var POSE = {
+    idle:   [[0,94],[3,140],[5,168],[22,120],[36,134],[-8,118],[8,130],[17,48],[26,2],[-17,48],[-26,2]],
+    block:  [[-6,66],[4,106],[9,132],[24,96],[34,116],[12,86],[28,98],[26,36],[34,2],[-22,34],[-34,2]],
+    punchW: [[-2,92],[0,138],[2,166],[8,118],[18,132],[-12,116],[2,128],[16,48],[24,2],[-18,48],[-28,2]],
+    punch:  [[4,92],[12,140],[14,168],[44,146],[76,150],[-6,118],[6,130],[20,48],[30,2],[-20,48],[-34,2]],
+    kickW:  [[-2,94],[2,140],[4,168],[20,118],[32,132],[-10,118],[6,128],[30,74],[14,44],[-14,48],[-24,2]],
+    kick:   [[-8,96],[-2,142],[0,170],[14,120],[26,134],[-20,122],[-6,136],[66,106],[132,112],[-12,48],[-20,2]],
+    jump:   [[0,96],[4,142],[6,170],[24,128],[38,146],[-14,124],[0,112],[30,66],[18,30],[-24,62],[-38,34]],
+    hit:    [[-4,92],[-14,136],[-24,162],[-34,150],[-48,132],[-28,116],[-44,100],[18,48],[30,2],[-14,48],[-26,2]],
+    hitAir: [[-2,96],[-16,138],[-28,160],[-40,168],[-58,158],[-34,120],[-52,106],[26,70],[44,44],[-20,66],[-40,48]],
+    down:   [[0,20],[-40,18],[-70,20],[-30,34],[-58,40],[-24,6],[-50,4],[34,30],[66,18],[28,6],[58,4]],
+    win:    [[0,96],[2,142],[4,170],[26,168],[40,208],[-24,168],[-40,208],[17,48],[26,2],[-17,48],[-26,2]],
+    // small chain stage 2: backhand with the rear arm
+    small2W: [[0,92],[-2,138],[0,166],[10,116],[24,124],[-18,128],[-6,146],[16,48],[24,2],[-18,48],[-28,2]],
+    small2:  [[6,92],[14,140],[16,168],[-4,118],[8,128],[42,148],[78,144],[22,48],[32,2],[-22,48],[-36,2]],
+    // small chain stage 3: two-hand palm thrust, deep lunge
+    small3W: [[-6,78],[-2,120],[0,148],[2,96],[16,88],[-16,98],[-4,84],[26,40],[36,2],[-24,40],[-38,2]],
+    small3:  [[8,86],[22,132],[26,160],[52,130],[86,136],[46,116],[80,118],[30,44],[44,2],[-26,46],[-44,2]],
+    // big chain stage 1: heavy hook, big windup
+    big1W:  [[-8,72],[-10,114],[-12,142],[-30,104],[-52,122],[6,92],[18,76],[28,38],[38,2],[-26,38],[-40,2]],
+    big1:   [[8,90],[20,138],[24,166],[70,152],[120,146],[-8,116],[4,128],[24,48],[36,2],[-24,48],[-40,2]],
+    // counter (small): spin crouch -> glowing backfist
+    counterSW: [[-4,58],[-8,98],[-10,126],[-26,84],[-40,66],[14,80],[28,62],[30,32],[40,2],[-28,30],[-42,2]],
+    counterS:  [[6,94],[16,142],[20,170],[-16,126],[-34,108],[52,154],[96,158],[26,52],[40,10],[-20,48],[-38,2]],
+    // counter (big): spin crouch -> glowing spinning heel kick
+    counterBW: [[-4,52],[-6,92],[-8,120],[-24,78],[-38,60],[12,74],[26,56],[32,30],[42,2],[-28,28],[-42,2]],
+    counterB:  [[-6,98],[-2,144],[2,172],[20,122],[34,136],[-24,124],[-40,140],[66,130],[130,142],[-14,50],[-24,2]]
+  };
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
+  function easeInOut(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+  function blendPose(a, b, t) {
+    var out = [];
+    for (var i = 0; i < a.length; i++) out.push([lerp(a[i][0], b[i][0], t), lerp(a[i][1], b[i][1], t)]);
+    return out;
+  }
+  function clonePose(p) { return p.map(function (pt) { return [pt[0], pt[1]]; }); }
+
+  /* ================= Attacks (百變恰吉 skeleton) =================
+     Timing model (seconds, tuned so a human can react rather than mash):
+       startup   = 前搖， press -> hit becomes active
+       activeEnd = startup + active frames
+       dur       = activeEnd + 後搖 (recovery)
+     Small: startup 0.10, recovery 0.18, 3rd stage recovery 0.35.
+     Big:   startup 0.30, recovery 0.37, 2nd stage recovery 0.57,
+            ~1.5x small range, block shove + chip, launch juggle.
+     The AI gets a longer, readable startup (see DIFF.aiStartup) so the
+     player can open guard on reaction; the player's own startup stays
+     snappy. Pressing the same button again buffers the next chain stage
+     （黃金時間） and cancels recovery into it — that is the 連段.
+     Counter: block a hit, then press small/big inside the 0.55s glowing
+     window. Counters are BLOCKABLE: block one and your own counter
+     window opens （反上反）, which can chain back and forth.
+     blockRecoil = 被防硬直： how long the attacker is stuck after their
+     move is blocked. It grows with the chain stage — stopping at small
+     stage 1 (0.32) recovers soon enough to guard a late counter
+     （段打騙反擊）, while greedily finishing CCC (0.55) leaves you stuck
+     long enough that any counter lands. A counter hits at
+     delay + step-in travel; guarding it back needs that sum past 0.32.
+     Real-device play showed the old numbers failed that test at the
+     range players actually fight at: gyro movement means segment
+     baits land point-blank (gap ~58 at block, travel floor 0.085)
+     while hell's median delay was 0.166, so the median counter hit
+     ~0.06s before the recoil ended and only ~6-14% could ever be
+     guarded back. The fix is joint: delay floors raised with a
+     near-uniform draw (hell median 0.213), block pushback widened so
+     the counter steps in from farther, and travel lengthened a
+     touch — median counter now lands right as the recoil ends, so
+     an early press still punishes and a late press gets guarded,
+     at close range too, not only at perfect edge spacing. */
+  var GUARD_TIME = 0.75;    // 防禦姿態 duration, then auto-expires
+  var COUNTER_WINDOW = 0.55; // 反擊輸入窗口 after a successful block
+  var ATTACKS = {
+    small1: { type: 'small', next: 'small2', dur: 0.34, startup: 0.10, activeEnd: 0.16, dmg: 4,  range: 108, hitY: 146, knock: 150,  hitstun: 0.38, blockstun: 0.16, blockRecoil: 0.32, lunge: 150, chip: 1, hitstop: 0.035, shake: 2, sfx: 'punch', poseW: 'punchW', poseS: 'punch' },
+    small2: { type: 'small', next: 'small3', dur: 0.34, startup: 0.10, activeEnd: 0.16, dmg: 4,  range: 110, hitY: 142, knock: 150,  hitstun: 0.38, blockstun: 0.16, blockRecoil: 0.38, lunge: 150, chip: 1, hitstop: 0.035, shake: 2, sfx: 'punch', poseW: 'small2W', poseS: 'small2' },
+    small3: { type: 'small', next: null,     dur: 0.53, startup: 0.10, activeEnd: 0.18, dmg: 7,  range: 114, hitY: 138, knock: 380, hitstun: 0.45, blockstun: 0.20, blockRecoil: 0.55, lunge: 180, chip: 1, hitstop: 0.06,  shake: 5, sfx: 'kick', knockdown: true, poseW: 'small3W', poseS: 'small3' },
+    // Big attacks own the edge: ~1.5x small range with a visible
+    // step-in, and on block they shove the defender back （震退） with
+    // real chip damage — the anti-turtle tool. The shove also makes
+    // the defender's counter step in from farther away (later hit),
+    // but the long recoil still lets an early counter land point
+    // blank, and whiff recovery stays the longest in the game.
+    big1:   { type: 'big',   next: 'big2',   dur: 0.75, startup: 0.30, activeEnd: 0.38, dmg: 8,  range: 160, hitY: 148, knock: 170, hitstun: 0.60, blockstun: 0.24, blockRecoil: 0.50, lunge: 80, chip: 2, blockPush: 340, hitstop: 0.07,  shake: 6, sfx: 'kick', poseW: 'big1W', poseS: 'big1' },
+    big2:   { type: 'big',   next: null,     dur: 0.97, startup: 0.30, activeEnd: 0.40, dmg: 12, range: 172, hitY: 110, knock: 400, hitstun: 0.62, blockstun: 0.28, blockRecoil: 0.72, lunge: 90, chip: 3, blockPush: 460, hitstop: 0.085, shake: 8, sfx: 'kick', launch: 540, poseW: 'kickW', poseS: 'kick' },
+    counterSmall: { type: 'small', next: 'small2', dur: 0.53, startup: 0.15, activeEnd: 0.23, dmg: 9,  range: 120, hitY: 146, knock: 280, hitstun: 0.55, blockstun: 0.22, blockRecoil: 0.50, lunge: 280, chip: 1, hitstop: 0.07,  shake: 7, sfx: 'kick', glow: true, counter: true, poseW: 'counterSW', poseS: 'counterS' },
+    counterBig:   { type: 'big',   next: null,     dur: 0.68, startup: 0.15, activeEnd: 0.23, dmg: 16, range: 150, hitY: 122, knock: 450, hitstun: 0.65, blockstun: 0.26, blockRecoil: 0.50, lunge: 250, chip: 3, blockPush: 380, hitstop: 0.09,  shake: 9, sfx: 'kick', glow: true, counter: true, launch: 580, poseW: 'counterBW', poseS: 'counterB' }
+  };
+  // Ground range indicator lengths, derived from the real hit check:
+  // checkMeleeHit connects while the opponent's center is within
+  // range + 26 (body allowance), and the attacker lunges forward
+  // through startup and the active frames, so from the press
+  // position the farthest center distance that still connects is
+  // range + 26 + lunge * activeEnd.
+  // Small: 108 + 26 + 24 = 158. Big: 160 + 26 + 30 = 216.
+  // The last 24px of the small line is the edge zone （邊緣區）: a
+  // segment bait thrown from there connects at maximum reach, so
+  // after block pushback the counter steps in from farthest away,
+  // lands latest, and is easiest to guard back.
+  var RANGE_IND = {
+    small: ATTACKS.small1.range + 26 + ATTACKS.small1.lunge * ATTACKS.small1.activeEnd,
+    big: ATTACKS.big1.range + 26 + ATTACKS.big1.lunge * ATTACKS.big1.activeEnd,
+    edge: 24
+  };
+
+  /* ================= Fighter ================= */
+  function Fighter(isPlayer) {
+    this.isPlayer = isPlayer;
+    this.color = isPlayer ? '#38b6ff' : '#ff4d4d';
+    this.dark = isPlayer ? '#0b5f96' : '#961f1f';
+    this.reset(0);
+    this.hp = 100; this.wins = 0;
+  }
+  Fighter.prototype.reset = function (x) {
+    this.x = x; this.y = 0; this.vy = 0; this.vx = 0;
+    this.facing = this.isPlayer ? 1 : -1;
+    this.state = 'idle'; this.stateT = 0;
+    this.attack = null; this.attackName = null; this.hasHit = false; this.fired = false;
+    this.blocking = false; this.walkPhase = Math.random() * 6;
+    this.invuln = 0; this.dashT = 0; this.dashDir = 1;
+    this.combo = 0; this.comboTimer = 0; this.flash = 0; this.dead = false;
+    this.airAttacked = false;
+    this.counterT = 0; this.chainQueued = null; this.lastChain = null;
+    this.trailT = 0; this.jumpCutArmed = false; this.stunDur = 0;
+    // Short guard stance: one press = GUARD_TIME seconds, then it drops
+    // even if the button is still held (release + press to guard again).
+    this.guardT = 0; this.guardBufferT = 0; this.prevBlockHeld = false;
+    this.guardQueued = false; // guard pressed during attack/recoil, opens at recovery
+    this.guardPressQueued = false; // tap captured even during hitstop
+    this.pendingCounterLevel = 0; // 1 = 反擊， 2+ = 反上反
+    this.juggleT = 0; // launched: airborne follow-up window
+    this.blockChainNext = null; // big chain stage buffered through recoil
+    this.atkSeq = this.atkSeq || 0;
+    this.recoilPose = null;
+  };
+  Fighter.prototype.grounded = function () { return this.y <= 0.5; };
+  Fighter.prototype.busy = function () {
+    return this.state === 'attack' || this.state === 'hit' || this.state === 'blockstun' ||
+           this.state === 'recoil' || this.state === 'down' || this.state === 'ko' || this.state === 'win';
+  };
+  Fighter.prototype.canAct = function () { return !this.busy() && !this.dead; };
+
+  /* ================= Game state ================= */
+  var player = new Fighter(true), enemy = new Fighter(false);
+  var fighters = [player, enemy];
+  var particles = [], floaters = [], afterimages = [], impactLines = [];
+  var game = {
+    phase: 'menu', // menu | intro | fight | ko | over
+    paused: false, difficulty: 'normal', stage: 'sunset',
+    round: 1, timer: 60, phaseT: 0, hitstop: 0, shake: 0, slowmo: 1, flashT: 0,
+    lastBeepSec: 99, time: 0
+  };
+  // AI tuning keeps human-grade reaction times: it sees the player late
+  // (react), counters late (counterDelay), and its own attacks start
+  // slower than the player's (aiStartup) so guarding on reaction works.
+  // Counter delay is drawn near-uniform, only slightly skewed toward
+  // the fast end (see aiCounterDelay), with floors high enough that
+  // the median press lands around when a stage-1 recoil ends: a human
+  // expert is usually quick but often presses a beat late, and that
+  // late press is the player's opening to guard the counter and
+  // counter-counter （反上反）. Hell still averages fastest.
+  var DIFF = {
+    easy:   { label: '簡單', react: 0.36, decide: 0.52, aggro: 0.36, blockCh: 0.22, jumpCh: 0.06, walk: 215, chainCh: 0.35,
+              aiStartup: { small: 0.24, big: 0.42 }, counterCh: 0.35, counter2Ch: 0.30, guardAfterBlockCh: 0.35, counterDelay: [0.24, 0.42],
+              escapeGuardCh: 0.25, readCh: 0.06, whiffPunishCh: 0.15, spacingCh: 0.10, feintCh: 0, resetCh: 0.20,
+              antiAirCh: 0.25, whiffChainCh: 0.25, idealDist: 118, closeDist: 96 },
+    normal: { label: '普通', react: 0.26, decide: 0.38, aggro: 0.60, blockCh: 0.45, jumpCh: 0.11, walk: 250, chainCh: 0.65,
+              aiStartup: { small: 0.21, big: 0.39 }, counterCh: 0.60, counter2Ch: 0.55, guardAfterBlockCh: 0.62, counterDelay: [0.19, 0.33],
+              escapeGuardCh: 0.45, readCh: 0.16, whiffPunishCh: 0.35, spacingCh: 0.30, feintCh: 0.08, resetCh: 0.35,
+              antiAirCh: 0.45, whiffChainCh: 0.18, idealDist: 132, closeDist: 108 },
+    hard:   { label: '困難', react: 0.17, decide: 0.24, aggro: 0.82, blockCh: 0.70, jumpCh: 0.17, walk: 282, chainCh: 0.90,
+              aiStartup: { small: 0.18, big: 0.36 }, counterCh: 0.82, counter2Ch: 0.78, guardAfterBlockCh: 0.85, counterDelay: [0.17, 0.32],
+              escapeGuardCh: 0.75, readCh: 0.38, whiffPunishCh: 0.65, spacingCh: 0.60, feintCh: 0.25, resetCh: 0.55,
+              antiAirCh: 0.70, whiffChainCh: 0.12, idealDist: 146, closeDist: 128 },
+    // Hell: pure technique. Same HP/damage and the same readable startup
+    // as hard — it wins by reading repetition, guarding, countering
+    // (0.15-0.30s, near-uniform), feinting, punishing
+    // recovery, and pressing in close (small idealDist/closeDist) so
+    // its counters land before the player can guard them back. The
+    // player's answer is to hold edge range and segment-bait there.
+    hell:   { label: '地獄', react: 0.13, decide: 0.18, aggro: 0.86, blockCh: 0.90, jumpCh: 0.20, walk: 292, chainCh: 0.95,
+              aiStartup: { small: 0.18, big: 0.36 }, counterCh: 0.90, counter2Ch: 0.90, guardAfterBlockCh: 0.95, counterDelay: [0.15, 0.30],
+              escapeGuardCh: 0.95, readCh: 0.62, whiffPunishCh: 0.98, spacingCh: 0.92, feintCh: 0.55, resetCh: 0.80,
+              antiAirCh: 0.88, whiffChainCh: 0.05, idealDist: 134, closeDist: 82 }
+  };
+
+  /* ================= Input ================= */
+  var input = { left: false, right: false, block: false, jump: false };
+  var pressedQueue = [];
+  var lastTap = { dir: 0, t: -9 };
+  function pressAction(act) {
+    ensureAudio();
+    if (act === 'left' || act === 'right') {
+      var dir = act === 'left' ? -1 : 1;
+      input[act] = true;
+      if (game.phase === 'fight' && !game.paused && player.canAct() && player.grounded()) {
+        if (lastTap.dir === dir && game.time - lastTap.t < 0.38) startDash(player, dir);
+        lastTap = { dir: dir, t: game.time };
+      }
+    } else if (act === 'block') {
+      input.block = true;
+      // Capture the tap itself, not just the held state: a quick tap
+      // during hitstop (when fighters don't update) must not be lost.
+      if (game.phase === 'fight') player.guardPressQueued = true;
+    } else {
+      if (act === 'jump') input.jump = true; // held = big jump, tap = small jump
+      pressedQueue.push({ act: act, t: game.time });
+    }
+  }
+  function releaseAction(act) {
+    if (act === 'left' || act === 'right' || act === 'block' || act === 'jump') input[act] = false;
+  }
+  document.querySelectorAll('.pad').forEach(function (btn) {
+    var act = btn.getAttribute('data-act');
+    btn.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+      btn.classList.add('pressed');
+      pressAction(act);
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) {
+      btn.addEventListener(ev, function (e) {
+        e.preventDefault();
+        btn.classList.remove('pressed');
+        releaseAction(act);
+      });
+    });
+    btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  });
+  var KEYMAP = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyS: 'block', KeyB: 'block', ArrowDown: 'block',
+                 KeyV: 'jump', KeyW: 'jump', ArrowUp: 'jump', KeyC: 'small', KeyJ: 'small', KeyX: 'big', KeyK: 'big',
+                 ShiftLeft: 'dash', ShiftRight: 'dash', KeyL: 'dash' };
+  window.addEventListener('keydown', function (e) {
+    var act = KEYMAP[e.code];
+    if (act) { e.preventDefault(); if (!e.repeat) pressAction(act); }
+    if (e.code === 'Space' || e.code === 'Enter') {
+      if (game.phase === 'menu') startMatch();
+      else if (game.phase === 'over') rematch();
+    }
+    if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  });
+  window.addEventListener('keyup', function (e) {
+    var act = KEYMAP[e.code];
+    if (act) releaseAction(act);
+  });
+  window.addEventListener('blur', function () {
+    input.left = input.right = input.block = input.jump = false;
+    document.querySelectorAll('.pad.pressed').forEach(function (b) { b.classList.remove('pressed'); });
+  });
+
+  /* ================= Gyroscope tilt movement =================
+     Reads the phone's tilt from DeviceMotion (gravity vector, preferred)
+     with DeviceOrientation as fallback. Tilt right = move right, with a
+     dead zone and analog speed; a fast flick dashes. Buttons still work
+     alongside it and take priority while held. */
+  var gyro = {
+    enabled: false, wanted: true, listening: false, source: null,
+    raw: null, smooth: 0, neutral: null, lastEvent: 0,
+    prevTilt: 0, flickArmed: true, flickCd: 0, warnTimer: 0, statusAt: 0,
+    samples: [], clock: 0, lastCheck: 0,
+    holdArmed: true, holdT: 0, rearmLock: 0, dashFlashUntil: 0
+  };
+  var gyroEls = {
+    btn: document.getElementById('gyroBtn'),
+    status: document.getElementById('gyroStatus'),
+    pauseBtn: document.getElementById('gyroPauseBtn'),
+    calibBtn: document.getElementById('calibBtn'),
+    tiltBar: document.getElementById('tiltBar'),
+    tiltDot: document.getElementById('tiltDot')
+  };
+  function gyroStatus(text) { gyroEls.status.textContent = text; }
+  function setGyroUI() {
+    gyroEls.btn.textContent = gyro.wanted ? '陀螺儀開' : '陀螺儀關';
+    gyroEls.btn.classList.toggle('on', gyro.wanted);
+    gyroEls.pauseBtn.textContent = '陀螺儀移動：' + (gyro.wanted ? '開' : '關');
+    gyroEls.tiltBar.hidden = !gyro.enabled;
+  }
+  function screenAngleDeg() {
+    if (window.screen && screen.orientation && typeof screen.orientation.angle === 'number') return screen.orientation.angle;
+    if (typeof window.orientation === 'number') return window.orientation;
+    return 0;
+  }
+  function gyroTilt() {
+    if (!gyro.enabled || gyro.raw === null || gyro.neutral === null) return 0;
+    return gyro.smooth - gyro.neutral;
+  }
+  function gyroMove() {
+    var t = gyroTilt(), dz = 4, full = 22;
+    if (Math.abs(t) <= dz) return 0;
+    return Math.sign(t) * Math.min(1, (Math.abs(t) - dz) / (full - dz));
+  }
+  function gyroFeed(tilt, source) {
+    var now = performance.now();
+    var dt = (now - gyro.lastEvent) / 1000;
+    gyro.source = source;
+    gyro.lastEvent = now;
+    if (gyro.raw === null) {
+      gyro.raw = tilt; gyro.smooth = tilt;
+      if (gyro.neutral === null) gyro.neutral = tilt;
+      gyro.prevTilt = 0;
+      if (gyro.warnTimer) { clearTimeout(gyro.warnTimer); gyro.warnTimer = 0; }
+    } else {
+      var alpha = 1 - Math.exp(-Math.max(dt, 0.001) * 14);
+      gyro.smooth += (tilt - gyro.smooth) * alpha;
+      gyro.raw = tilt;
+    }
+    if (now - gyro.statusAt > 150) {
+      gyro.statusAt = now;
+      var t = Math.round(gyroTilt());
+      gyroStatus('陀螺儀開啟中 · 目前傾斜 ' + Math.abs(t) + '°' +
+        (Math.abs(t) >= 26 ? '（衝刺區，停一下就衝）' : t > 4 ? '（向右走）' : t < -4 ? '（向左走）' : '（置中）') +
+        '。覺得角度不準，用暫停選單的校正。');
+    }
+  }
+  function onDeviceMotion(e) {
+    if (!gyro.enabled) return;
+    var a = e.accelerationIncludingGravity;
+    if (!a || a.x === null || a.y === null) return;
+    // Screen-right direction in device coords, so landscape works too.
+    var th = screenAngleDeg() * Math.PI / 180;
+    var comp = a.x * Math.cos(th) - a.y * Math.sin(th);
+    var tilt = -Math.asin(Math.max(-1, Math.min(1, comp / 9.81))) * 180 / Math.PI;
+    gyroFeed(tilt, 'motion');
+  }
+  function onDeviceOrientation(e) {
+    if (!gyro.enabled) return;
+    if (gyro.source === 'motion' && performance.now() - gyro.lastEvent < 600) return;
+    if (e.gamma === null || e.beta === null) return;
+    var ang = ((screenAngleDeg() % 360) + 360) % 360;
+    var tilt;
+    if (ang === 90) tilt = e.beta;
+    else if (ang === 270) tilt = -e.beta;
+    else if (ang === 180) tilt = -e.gamma;
+    else tilt = e.gamma;
+    gyroFeed(tilt, 'orientation');
+  }
+  function enableGyro() {
+    gyro.enabled = true;
+    gyro.raw = null; gyro.neutral = null; gyro.source = null;
+    gyro.flickArmed = true; gyro.flickCd = 0;
+    gyro.samples = []; gyro.holdArmed = true; gyro.holdT = 0; gyro.rearmLock = 0;
+    if (!gyro.listening) {
+      gyro.listening = true;
+      window.addEventListener('devicemotion', onDeviceMotion);
+      window.addEventListener('deviceorientation', onDeviceOrientation);
+    }
+    setGyroUI();
+    gyroStatus('陀螺儀已開啟，等待感應器訊號…請用平常的姿勢拿手機，現在的角度會當作置中。');
+    if (game.phase === 'fight' || game.phase === 'intro') {
+      floater(player.x, groundY - 262, '陀螺儀開啟', '#7dd7ff', 20);
+    }
+    if (gyro.warnTimer) clearTimeout(gyro.warnTimer);
+    gyro.warnTimer = setTimeout(function () {
+      gyro.warnTimer = 0;
+      if (gyro.enabled && gyro.raw === null) {
+        gyroStatus('已開啟但收不到感應器訊號，可能被瀏覽器或 App 擋住；電腦可用 A/D 移動。');
+      }
+    }, 2000);
+  }
+  function setGyro(on) {
+    ensureAudio();
+    gyro.wanted = on;
+    if (!on) {
+      gyro.enabled = false;
+      if (gyro.warnTimer) { clearTimeout(gyro.warnTimer); gyro.warnTimer = 0; }
+      setGyroUI();
+      gyroStatus('陀螺儀已關閉，電腦可用 A/D 移動。');
+      return;
+    }
+    if (!('DeviceMotionEvent' in window) && !('DeviceOrientationEvent' in window)) {
+      gyro.wanted = false;
+      gyroStatus('這台裝置或瀏覽器不支援陀螺儀，電腦可用 A/D 移動。');
+      setGyroUI();
+      return;
+    }
+    // iOS needs an explicit permission grant from a user gesture.
+    var reqs = [];
+    if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) {
+      reqs.push(DeviceMotionEvent.requestPermission());
+    }
+    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+      reqs.push(DeviceOrientationEvent.requestPermission());
+    }
+    if (!reqs.length) { enableGyro(); return; }
+    Promise.all(reqs).then(function (results) {
+      if (results.indexOf('denied') >= 0 && results.indexOf('granted') < 0) {
+        gyro.wanted = false;
+        gyroStatus('感應器權限被拒絕，請在瀏覽器設定允許動作與方向存取後再試；鍵盤 A/D 仍可移動。');
+        setGyroUI();
+        return;
+      }
+      enableGyro();
+    }).catch(function () {
+      gyroStatus('感應器權限取得失敗，請再點一次，或用鍵盤 A/D 移動。');
+      setGyroUI();
+    });
+  }
+  function calibrateGyro() {
+    ensureAudio();
+    if (!gyro.enabled || gyro.raw === null) {
+      gyroEls.calibBtn.textContent = '請先開啟陀螺儀';
+      setTimeout(function () { gyroEls.calibBtn.textContent = '以目前角度校正'; }, 1400);
+      return;
+    }
+    gyro.neutral = gyro.smooth;
+    gyro.prevTilt = 0;
+    gyro.samples = []; gyro.holdT = 0;
+    gyroEls.calibBtn.textContent = '校正完成 ✓';
+    setTimeout(function () { gyroEls.calibBtn.textContent = '以目前角度校正'; }, 1400);
+  }
+  // Dash triggers (real-device report: the old flick never fired).
+  // Old: instantaneous velocity > 150°/s AND tilt > 15° — with the
+  // smoothing lag, simulated flicks up to 22° in 0.15s never reached
+  // it; only a violent 30° flick did. New, two ways in:
+  //  1. Flick: velocity averaged over a ~0.14s window > 75°/s (half
+  //     the old bar) with tilt past 11°. A modest 14-18° flick fires;
+  //     normal walk tilts (20° over 0.35s, jitter, direction changes)
+  //     stay under it in simulation.
+  //  2. Hold past the tick: tilt beyond 26° — past the 22° full-walk
+  //     angle, marked on the tilt bar — held 0.16s. Slow and certain,
+  //     never fights normal movement.
+  // Anti-misfire: 0.55s cooldown, and after a dash neither trigger
+  // re-arms until the phone comes back toward center (flick < 8°,
+  // hold < 18°), with a 0.35s rearm lock so a flick that keeps
+  // tilting into the hold zone can't chain a second dash.
+  function gyroFlickCheck(dt) {
+    var t = gyroTilt();
+    var now = performance.now();
+    if (!gyro.enabled || gyro.raw === null || dt <= 0 || dt > 0.05) {
+      gyro.prevTilt = t; gyro.samples = []; gyro.lastCheck = now; return;
+    }
+    if (now - gyro.lastCheck > 120) gyro.samples = []; // stale after pause/hitstop
+    gyro.lastCheck = now;
+    gyro.prevTilt = t;
+    gyro.clock += dt;
+    gyro.samples.push({ at: gyro.clock, tilt: t });
+    while (gyro.samples.length && gyro.clock - gyro.samples[0].at > 0.14) gyro.samples.shift();
+    var span = gyro.clock - gyro.samples[0].at;
+    var vel = span >= 0.05 ? (t - gyro.samples[0].tilt) / span : 0;
+    gyro.rearmLock = Math.max(0, gyro.rearmLock - dt);
+    if (gyro.rearmLock <= 0 && Math.abs(t) < 8) gyro.flickArmed = true;
+    if (gyro.rearmLock <= 0 && Math.abs(t) < 18) gyro.holdArmed = true;
+    gyro.flickCd = Math.max(0, gyro.flickCd - dt);
+    var canDash = player.canAct() && player.grounded();
+    gyro.holdT = (canDash && Math.abs(t) >= 26) ? gyro.holdT + dt : 0;
+    if (!canDash || gyro.flickCd > 0) return;
+    var flick = gyro.flickArmed && Math.abs(vel) > 75 && Math.abs(t) > 11 &&
+                (vel > 0) === (t > 0);
+    var hold = gyro.holdArmed && gyro.holdT >= 0.16;
+    if ((flick || hold) && startDash(player, t > 0 ? 1 : -1)) {
+      gyro.flickArmed = false;
+      gyro.holdArmed = false;
+      gyro.holdT = 0;
+      gyro.flickCd = 0.55;
+      gyro.rearmLock = 0.35;
+    }
+  }
+  gyroEls.btn.addEventListener('click', function () { setGyro(!gyro.wanted); });
+  gyroEls.pauseBtn.addEventListener('click', function () { setGyro(!gyro.wanted); });
+  gyroEls.calibBtn.addEventListener('click', calibrateGyro);
+  setGyroUI();
+
+  /* ================= Combat helpers ================= */
+  function opponentOf(f) { return f === player ? enemy : player; }
+  // Counter reaction delay: delay = min + (max-min) * random^1.25,
+  // near-uniform with a slight fast skew. Guarding a counter back
+  // after a stage-1 segment bait needs delay + travel > 0.32 recoil:
+  // the delay threshold is ~0.23 point-blank, ~0.21 at close-mid
+  // range, ~0.18 at edge range. Hard draws 0.17-0.32 (median 0.233)
+  // and hell 0.15-0.30 (median 0.213), so roughly half of hell's
+  // presses and three-fifths of hard's arrive late enough to guard
+  // at the ranges players actually stand at. (The previous
+  // random^1.5 draw on 0.12-0.25 put hell's median at 0.166, below
+  // every threshold — on a real phone, where gyro movement keeps
+  // the player point-blank, the counter-counter almost never
+  // opened.) Read adaptation deliberately does NOT touch this
+  // delay — repeating an attack makes the AI guard it more often
+  // (blockCh / predictive guard), never counter it sooner, so
+  // practicing the bait can't seal the door.
+  // Counter chain level: 1 = 反擊， 2 = 反上反， 3+ = N連反. No cap —
+  // every blocked counter reopens the window one level higher, for
+  // both sides, as long as each press comes late enough to be guarded.
+  function chainLabel(lvl) {
+    if (lvl <= 1) return '反擊';
+    if (lvl === 2) return '反上反';
+    return lvl + '連反';
+  }
+  var CHAIN_HEX = ['#ffd23f', '#7df9ff', '#e879f9', '#fb7185', '#a78bfa'];
+  var CHAIN_RGB = ['255,226,89', '125,249,255', '232,121,249', '251,113,133', '167,139,250'];
+  function chainColor(lvl) { return CHAIN_HEX[(Math.max(1, lvl) - 1) % CHAIN_HEX.length]; }
+  function chainRGB(lvl) { return CHAIN_RGB[(Math.max(1, lvl) - 1) % CHAIN_RGB.length]; }
+  function aiCounterDelay(d, level) {
+    // Deeper into a counter chain the exchange heats up and the AI's
+    // press jitters later more often (upper end stretches, capped by
+    // the counter window), so a chain can keep going past 3 instead
+    // of the AI always pressing too early to ever be guarded back.
+    var hi = Math.min(0.52, d.counterDelay[1] + 0.20 * Math.max(0, (level || 1) - 2));
+    return d.counterDelay[0] +
+      (hi - d.counterDelay[0]) * Math.pow(Math.random(), 1.25);
+  }
+  function clampX(f) { f.x = Math.max(58, Math.min(VW - 58, f.x)); }
+
+  function startDash(f, dir) {
+    if (!f.canAct() || !f.grounded() || f.dashT > 0) return false;
+    f.guardT = 0; f.blocking = false; f.guardQueued = false; f.guardBufferT = 0; // dashing drops guard
+    f.counterT = 0; f.pendingCounterLevel = 0; // dashing instead of countering spends the window
+    f.dashT = 0.20; f.dashDir = dir;
+    SFX.dash();
+    for (var i = 0; i < 6; i++) spawnParticle(f.x - dir * 10, groundY - 30 - Math.random() * 90, -dir * (60 + Math.random() * 90), (Math.random() - 0.5) * 40, 0.3, 'rgba(255,247,234,0.5)', 3);
+    // Speed lines trailing behind + a clear trigger cue for the player
+    // (afterimages already stream during the dash itself).
+    for (var j = 0; j < 7; j++) {
+      impactLines.push({ x: f.x - dir * (14 + Math.random() * 30), y: groundY - f.y - 24 - Math.random() * 130,
+        a: dir > 0 ? Math.PI : 0, len: 42 + Math.random() * 38, life: 0.18, maxLife: 0.18 });
+    }
+    if (f.isPlayer) {
+      floater(f.x, groundY - f.y - 218, '衝刺！', '#ffd23f', 24);
+      gyro.dashFlashUntil = performance.now() + 300;
+      // Tactile confirmation that the dash actually triggered —
+      // touchscreens give no key travel, so the buzz is the click.
+      if (navigator.vibrate) { try { navigator.vibrate(16); } catch (e) {} }
+    }
+    return true;
+  }
+  // Dash-button direction: held A/D wins, then current tilt (tilt
+  // toward the opponent = forward dash, tilt away = backdash), and
+  // with no meaningful tilt the dash goes the way the player faces.
+  function dashDirection() {
+    var kd = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (kd) return kd;
+    var gm = gyroMove();
+    if (Math.abs(gm) >= 0.18) return gm > 0 ? 1 : -1;
+    return player.facing;
+  }
+
+  function startAttack(f, name, opts) {
+    opts = opts || {};
+    var def = ATTACKS[name];
+    if (!def) return false;
+    if (opts.counter) {
+      // Counter cancels blockstun / block the instant the window is open.
+      if (!f.grounded() || f.dead) return false;
+      if (!(f.state === 'blockstun' || f.blocking || f.canAct())) return false;
+    } else if (opts.chain) {
+      if (f.state !== 'attack' && !f.canAct()) return false;
+    } else if (!f.canAct()) return false;
+    var a = {};
+    for (var k in def) a[k] = def[k];
+    if (!f.isPlayer && !def.counter) {
+      // AI attacks telegraph longer than the player's so a human can
+      // react with guard; active/recovery lengths stay the same.
+      var extra = DIFF[game.difficulty].aiStartup[def.type] - def.startup;
+      if (extra > 0) { a.startup += extra; a.activeEnd += extra; a.dur += extra; }
+    }
+    if (def.counter) {
+      a.counterLevel = Math.max(1, f.pendingCounterLevel || 1);
+      a.glowColor = chainColor(a.counterLevel);
+      // Step-in counter: the strike lands after a travel time that
+      // grows with the gap between the fighters — quick point blank
+      // (~0.09s at gap 90), noticeably later from the edge of attack
+      // range (~0.14s at gap 150, ~0.18s at gap 195), and a whiff if
+      // the gap is beyond what the step can cover. Tuned jointly with
+      // the 0.32s stage-1 recoil, the widened block pushback, and the
+      // counter-delay distribution so the guard-back threshold sits
+      // near the median press at close range and below it at edge
+      // range: spacing still helps, but holding perfect edge range
+      // under gyro movement is no longer the only way in.
+      var gap = Math.abs(opponentOf(f).x - f.x);
+      var travel = Math.max(0.09, Math.min(0.20, gap * 0.00092));
+      a.dur += travel - a.startup;
+      a.activeEnd = travel + (a.activeEnd - a.startup);
+      a.startup = travel;
+      // The step itself covers the ground (no teleport判定）: fast
+      // enough to close an edge-range gap during the travel time,
+      // capped so a far-away counter still falls short.
+      a.lunge = Math.max(a.lunge, Math.min(520, (gap - 70) / travel));
+    }
+    if (!f.grounded()) {
+      if (f.airAttacked || def.counter) return false;
+      f.airAttacked = true;
+      a.next = null; // no chain in the air
+      if (def.type === 'small') { a.dmg = 5; a.hitY = 118; a.poseW = 'punchW'; a.poseS = 'punch'; }
+      if (def.type === 'big') { a.dmg = 11; a.hitY = 92; a.poseW = 'kickW'; a.poseS = 'kick'; a.launch = 420; a.knockdown = false; }
+    }
+    var dashing = f.grounded() && f.dashT > 0 && (name === 'small1' || name === 'big1');
+    if (dashing) { a.lunge += 320; a.dmg += 2; a.dashAttack = true; } // 跑攻: running attack
+    f.state = 'attack'; f.stateT = 0; f.atkSeq = (f.atkSeq || 0) + 1;
+    f.attackName = name; f.attack = a;
+    f.hasHit = false; f.fired = false; f.blocking = false; f.dashT = 0;
+    f.guardT = 0; f.guardBufferT = 0; f.guardQueued = false; // attacking drops stance + queued guard
+    f.chainQueued = null; f.lastChain = null; f.blockChainNext = null;
+    if (opts.counter) {
+      var lvl = a.counterLevel || 1;
+      f.counterT = 0; f.pendingCounterLevel = 0; f.trailT = 0;
+      game.flashT = 0.20;
+      game.shake = Math.max(game.shake, 5);
+      floater(f.x, groundY - f.y - 238, chainLabel(lvl) + '！', chainColor(lvl),
+        36 + Math.min(24, (lvl - 1) * 7));
+      burst(f.x, groundY - f.y - 110, a.glowColor, 26 + (lvl - 1) * 12, 340 + (lvl - 1) * 50, 4.5);
+      burst(f.x, groundY - f.y - 110, '#fff7ea', 12 + (lvl - 1) * 6, 220, 3.5);
+      SFX.counter();
+    } else {
+      if (def.type === 'big') SFX.whooshBig(); else SFX.whoosh();
+    }
+    return true;
+  }
+  // Pressing the same attack button again mid-stage buffers the next
+  // chain stage （黃金時間）: it fires the moment the active frames end,
+  // cancelling recovery. Mashing can't make it fire sooner, and one
+  // buffered press is never swallowed. Returns true if consumed.
+  function tryChain(f, type) {
+    if (f.state !== 'attack' || !f.attack) return false;
+    if (f.attack.type !== type || !f.attack.next) return false;
+    if (f.stateT < f.attack.startup * 0.4) return false; // pressedQueue retries shortly
+    if (f.stateT >= f.attack.activeEnd - 0.03) {
+      return startAttack(f, f.attack.next, { chain: true });
+    }
+    f.chainQueued = type;
+    return true;
+  }
+  function startCounter(f, type) {
+    return startAttack(f, type === 'big' ? 'counterBig' : 'counterSmall', { counter: true });
+  }
+
+
+  function spawnParticle(x, y, vx, vy, life, color, size, grav) {
+    particles.push({ x: x, y: y, vx: vx, vy: vy, life: life, maxLife: life, color: color, size: size, grav: grav || 0 });
+    if (particles.length > 260) particles.splice(0, particles.length - 260);
+  }
+  function burst(x, y, color, n, speed, size) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.9);
+      spawnParticle(x, y, Math.cos(a) * s, Math.sin(a) * s - 40, 0.28 + Math.random() * 0.3, color, size * (0.6 + Math.random()), 500);
+    }
+  }
+  function impactFx(x, y, dir, big) {
+    var n = big ? 9 : 6;
+    for (var i = 0; i < n; i++) {
+      var a = (Math.random() - 0.5) * 1.7 + (dir > 0 ? 0 : Math.PI);
+      impactLines.push({ x: x, y: y, a: a, len: (big ? 46 : 30) * (0.6 + Math.random() * 0.8), life: 0.13, maxLife: 0.13 });
+    }
+  }
+  function floater(x, y, text, color, size) {
+    floaters.push({ x: Math.max(44, Math.min(VW - 44, x)), y: y, text: text, color: color, size: size || 24, life: 0.85, maxLife: 0.85 });
+  }
+
+  function applyHit(atk, def, dmg, opts) {
+    opts = opts || {};
+    if (def.dead || def.invuln > 0 || game.phase !== 'fight') return;
+    var hitX = def.x - atk.facing * 16;
+    var hitY = groundY - def.y - (opts.hitY || 130);
+    // Everything is blockable, counters included — blocking a counter
+    // opens your own counter window （反上反）.
+    var blocking = def.blocking && def.grounded() &&
+      def.state !== 'attack' && def.state !== 'recoil' && def.state !== 'hit';
+    if (blocking) {
+      var chip = opts.chip != null ? opts.chip : Math.max(1, Math.round(dmg * 0.1));
+      def.hp = Math.max(0, def.hp - chip);
+      def.state = 'blockstun'; def.stateT = 0; def.stunDur = opts.blockstun || 0.2;
+      // Block pushback: both fighters separate, widening the gap
+      // past the spacing the attack was thrown from — even a
+      // point-blank segment bait bounces out toward mid range, so
+      // the counter that follows has to step in and lands later.
+      // Big attacks shove much harder （震退）: the defender slides
+      // back, takes real chip, and their counter has to step in
+      // from farther away, so it lands later.
+      var shove = opts.blockPush || (opts.knock || 200) * 0.72;
+      def.vx = atk.facing * shove;
+      atk.combo = 0;
+      burst(hitX, hitY, '#7dd7ff', opts.blockPush ? 18 : 10, opts.blockPush ? 340 : 220, 3.5);
+      impactFx(hitX, hitY, atk.facing, !!opts.blockPush);
+      floater(def.x, groundY - def.y - 205,
+        (opts.blockPush ? '震退 -' : '防禦 -') + chip, '#7dd7ff', opts.blockPush ? 23 : 19);
+      SFX.block();
+      // A beat of hitstop so the defender clearly sees the block land
+      // before deciding when to counter.
+      game.hitstop = Math.max(game.hitstop, 0.08);
+      if (def.hp <= 0) { endRound(atk, true); return; }
+      // Attacker is stuck in 被防硬直 (block recoil): counter early for a
+      // guaranteed hit, or wait too long and they can guard your counter.
+      atk.state = 'recoil'; atk.stateT = 0;
+      atk.stunDur = opts.blockRecoil || 0.5;
+      // A guard press queued any time from the attack's startup
+      // onward (anticipating the block) carries through the whole
+      // recoil instead of expiring — the stance opens the instant
+      // the recoil ends, ready for a late counter.
+      if (atk.guardQueued || atk.guardBufferT > 0) {
+        atk.guardQueued = true;
+        atk.guardBufferT = Math.max(atk.guardBufferT, atk.stunDur + 0.15);
+      }
+      atk.recoilPose = atk.attack ? atk.attack.poseS : 'punch';
+      // Big chain continues through a block: press big again during
+      // the recoil and stage 2 comes out as you recover — a turtling
+      // defender eats both shoves and ~5 chip, while a defender who
+      // counters early hits you before stage 2 starts.
+      atk.blockChainNext = (atk.attack && atk.attack.type === 'big' && atk.attack.next)
+        ? atk.attack.next : null;
+      atk.attack = null; atk.attackName = null;
+      atk.chainQueued = null; atk.lastChain = null; atk.blocking = false;
+      atk.vx = -atk.facing * 180;
+      if (!atk.isPlayer) {
+        if (!atk.blockChainNext) ai.chainLeft = 0;
+        // AI may pre-plan guarding the late counter (probability by
+        // difficulty, never guaranteed). It presses guard during the
+        // recoil and the buffer carries it to recovery, same as the
+        // player; the press is scheduled near the end of the stun.
+        if (Math.random() < DIFF[game.difficulty].guardAfterBlockCh) {
+          ai.pendingGuardAt = game.time + game.hitstop +
+            Math.max(0.02, atk.stunDur - 0.18);
+          ai.holdGuardUntil = game.time + game.hitstop + atk.stunDur + GUARD_TIME;
+        }
+      }
+      // Successful block opens the counter window: press small/big NOW.
+      def.counterT = COUNTER_WINDOW;
+      def.pendingCounterLevel = (opts.counterLevel || 0) + 1;
+      var isCounter2 = def.pendingCounterLevel >= 2;
+      if (def.isPlayer) {
+        floater(def.x, groundY - def.y - 242, chainLabel(def.pendingCounterLevel) + '時機！',
+          chainColor(def.pendingCounterLevel), 24 + Math.min(14, (def.pendingCounterLevel - 1) * 4));
+        burst(def.x + def.facing * 30, groundY - def.y - 110,
+          chainColor(def.pendingCounterLevel), 14 + (def.pendingCounterLevel - 1) * 6, 200, 3.5);
+        SFX.counterReady();
+      } else {
+        var d = DIFF[game.difficulty];
+        var counterChance = isCounter2 ? d.counter2Ch : d.counterCh;
+        // A blocked big attack almost always draws the counter —
+        // grinding chip through guard is not free.
+        if (opts.atkType === 'big') counterChance = Math.min(0.97, counterChance + 0.12);
+        if (Math.random() < counterChance) {
+          // Human-grade reaction delay with jitter: usually early
+          // (guaranteed hit), sometimes late enough that a player who
+          // segment-baited and buffered guard can block it back.
+          var cDelay = aiCounterDelay(d, def.pendingCounterLevel);
+          // Greedy chain finishers (CCC third stage / XX second stage)
+          // keep their punishment: the AI presses early enough that
+          // the counter lands inside the long recoil, guaranteed.
+          if (opts.atkName === 'small3' || opts.atkName === 'big2') {
+            cDelay = Math.min(cDelay, Math.max(0.14, (opts.blockRecoil || 0.55) - 0.32));
+          }
+          ai.counterAt = game.time + game.hitstop + cDelay;
+          // Telegraph: a warning tone the moment the AI commits to
+          // countering, so the player can buffer guard on reaction.
+          if (atk.isPlayer) SFX.counterWarn();
+          ai.counterType = (opts.blockRecoil || 0.5) >= 0.55
+            ? (Math.random() < 0.8 ? 'big' : 'small')
+            : (Math.random() < 0.35 ? 'big' : 'small');
+        }
+      }
+      return;
+    }
+    // Juggle follow-up: hitting a launched opponent inside the
+    // window deals a capped bonus (XX 23 + ~7 = ~30 total, about
+    // double CCC) and ends the window — one extra hit, not a loop.
+    var juggleHit = def.juggleT > 0 && !def.grounded();
+    if (juggleHit) {
+      dmg = Math.max(8, Math.min(10, dmg + 3));
+      def.juggleT = 0;
+      def.invuln = 1.0; // one follow-up only, then safe until get-up
+      floater(def.x, groundY - def.y - 248, '追擊！', '#86efac', 34);
+      burst(hitX, hitY, '#86efac', 20, 360, 4);
+    }
+    def.hp = Math.max(0, def.hp - dmg);
+    def.flash = 0.12;
+    atk.combo += 1; atk.comboTimer = 0.62;
+    // Combo pushback grows so long strings push the attacker out of range
+    // (and off a cornered defender) instead of stunlocking forever.
+    opts.knock = (opts.knock || 200) * (1 + Math.min(4, atk.combo - 1) * 0.45);
+    atk.x -= atk.facing * Math.min(30, (atk.combo - 1) * 12);
+    // Wall pushback: a cornered defender transfers knockback to the attacker.
+    var wallSpace = atk.facing > 0 ? (VW - 58 - def.x) : (def.x - 58);
+    if (wallSpace < 70) atk.x -= atk.facing * (70 - Math.max(0, wallSpace)) * 0.75;
+    clampX(atk);
+    showCombo(atk);
+    burst(hitX, hitY, '#ffd23f', opts.big ? 22 : 13, opts.big ? 380 : 280, 4);
+    burst(hitX, hitY, atk.color, 8, 240, 3.5);
+    impactFx(hitX, hitY, atk.facing, opts.big);
+    floater(def.x + (Math.random() - 0.5) * 20, groundY - def.y - 210, '-' + dmg, opts.big ? '#ff7b39' : '#fff7ea', opts.big ? 32 : 24);
+    game.hitstop = Math.max(game.hitstop, opts.hitstop || 0.05);
+    game.shake = Math.max(game.shake, opts.shake || 4);
+    (SFX[opts.sfx] || SFX.punch)();
+
+    if (def.hp <= 0) {
+      def.dead = true; def.state = 'ko'; def.stateT = 0;
+      def.vx = atk.facing * 380; def.vy = Math.max(def.vy, 430);
+      endRound(atk, true);
+      return;
+    }
+    if (juggleHit) {
+      def.state = 'hit'; def.stateT = 0; def.stunDur = 0.55;
+      def.vy = Math.max(def.vy, 300);
+      def.vx = atk.facing * 300;
+    } else if (opts.knockdown && def.grounded()) {
+      def.state = 'down'; def.stateT = 0; def.stunDur = 0.85;
+      def.vx = atk.facing * (opts.knock || 200);
+    } else if (opts.launch) {
+      def.state = 'hit'; def.stateT = 0; def.stunDur = opts.hitstun || 0.5;
+      def.vy = Math.max(def.vy, opts.launch);
+      def.vx = atk.facing * (opts.knock || 220) * 0.8;
+      if (opts.launch >= 500) {
+        // XX / big counter launch: open the juggle window and let
+        // the attacker recover early enough to chase it (jump or
+        // dash attack). Whiffed and blocked big attacks keep their
+        // full recovery — only a connected launch cancels.
+        def.juggleT = 0.75;
+        if (atk.state === 'attack' && atk.attack) {
+          atk.attack.dur = Math.min(atk.attack.dur, atk.stateT + 0.30);
+          atk.chainQueued = null;
+        }
+        floater(def.x, groundY - def.y - 252, '追擊時機！', '#86efac', 30);
+        burst(def.x, groundY - def.y - 120, '#86efac', 16, 300, 4);
+      }
+    } else {
+      def.state = 'hit'; def.stateT = 0; def.stunDur = opts.hitstun || 0.35;
+      def.vx = atk.facing * (opts.knock || 200);
+      if (!def.grounded()) def.vy = Math.max(def.vy, 180);
+    }
+    def.attack = null; def.attackName = null; def.blocking = false;
+    def.guardT = 0; def.guardBufferT = 0; def.guardQueued = false;
+    def.counterT = 0; def.pendingCounterLevel = 0; def.chainQueued = null;
+    if (!def.isPlayer) { ai.counterAt = 0; ai.pendingGuardAt = 0; }
+  }
+
+  function checkMeleeHit(atk, def) {
+    var a = atk.attack;
+    if (!a || atk.hasHit) return;
+    if (def.state === 'down' || def.state === 'ko') return; // downed fighters can't be hit
+    // Launched opponents can only be juggled by a jump or dash
+    // attack — standing ground attacks pass underneath the float.
+    if (def.juggleT > 0 && atk.grounded() && !a.dashAttack) return;
+    if (atk.stateT < a.startup || atk.stateT > a.activeEnd) return;
+    var dx = (def.x - atk.x) * atk.facing;
+    if (dx < -14 || dx > a.range + 26) return;
+    var atkHitY = atk.y + a.hitY;            // height above ground
+    var defTop = def.y + 188, defBot = def.y - 4;
+    if (atkHitY < defBot - 6 || atkHitY > defTop + 10) return;
+    atk.hasHit = true;
+    applyHit(atk, def, a.dmg, {
+      hitY: a.hitY, knock: a.knock, chip: a.chip, blockPush: a.blockPush,
+      hitstun: a.hitstun, blockstun: a.blockstun,
+      blockRecoil: a.blockRecoil, atkType: a.type, atkName: atk.attackName,
+      counterLevel: a.counter ? (a.counterLevel || 1) : 0,
+      hitstop: a.hitstop, shake: a.shake, sfx: a.sfx, knockdown: a.knockdown,
+      launch: a.launch, big: a.dmg >= 9
+    });
+  }
+
+
+  /* ================= AI =================
+     The AI only sees a delayed snapshot of the player's visible state
+     (position / airborne / attacking / guard arc), never the raw input.
+     Close-range small attacks are faster than any reaction, so like a
+     human player the AI defends by prediction: it remembers how often
+     the player repeats the same attack (adaptation), guards on get-up
+     after eating a string, keeps spacing outside small-attack range,
+     punishes whiffed recovery, and (hard/hell) feints — stopping a
+     chain at stage 2 or waiting out the player's guard stance.
+     Hell is pure technique: same HP, same damage, same readable
+     startup as hard; it just reads, guards, counters and spaces
+     near-perfectly. */
+  var ai = { decideT: 0, moveDir: 0, wantBlock: 0, history: [], chainLeft: 0,
+             counterAt: 0, counterType: 'small', holdGuardUntil: 0, pendingGuardAt: 0,
+             plan: null, readSmall: 0, readBig: 0, lastSeenSeq: 0, punishedSeq: 0,
+             prevSnapAttacking: false, prevSnapX: 0, prevSnapT: 0, prevDist: 999,
+             readCd: 0, antiAirCd: 0, feintCd: 0, juggleCd: 0, prevEnemyState: 'idle', spacingOn: false,
+             stats: { small: 0, big: 0, juggle: 0 } };
+  function aiSnapshot() {
+    var d = DIFF[game.difficulty];
+    var target = game.time - d.react;
+    var snap = ai.history[0] || { t: game.time, x: player.x, y: player.y, state: 'idle',
+      attacking: false, atkName: null, atkSeq: 0, atkT: 0, guardT: 0, counterT: 0 };
+    for (var i = ai.history.length - 1; i >= 0; i--) {
+      if (ai.history[i].t <= target) { snap = ai.history[i]; break; }
+    }
+    return snap;
+  }
+  function aiAdaptBonus(type) {
+    var read = type === 'big' ? ai.readBig : ai.readSmall;
+    return Math.min(0.32, read * 0.06);
+  }
+  function aiGuard() {
+    if (enemy.guardT > 0) return;
+    ai.wantBlock = 0.2;
+    ai.holdGuardUntil = game.time + GUARD_TIME;
+    ai.moveDir = 0;
+  }
+  function aiStartChain(type) {
+    ai.chainLeft = type === 'small' ? 2 : 1;
+    ai.stats[type === 'small' ? 'small' : 'big'] += 1;
+    return startAttack(enemy, type === 'small' ? 'small1' : 'big1');
+  }
+  function aiDashAttack(type, toPlayer) {
+    if (startDash(enemy, toPlayer)) {
+      ai.plan = { kind: 'dashAttack', at: game.time + 0.10, type: type, until: game.time + 0.5 };
+    } else {
+      aiStartChain(type);
+    }
+  }
+  function updateAI(dt) {
+    var d = DIFF[game.difficulty];
+    ai.history.push({ t: game.time, x: player.x, y: player.y, state: player.state,
+      attacking: player.state === 'attack', atkName: player.attackName,
+      atkSeq: player.atkSeq || 0, atkT: player.stateT,
+      guardT: player.guardT, counterT: player.counterT });
+    while (ai.history.length && ai.history[0].t < game.time - 1.2) ai.history.shift();
+
+    var snap = aiSnapshot();
+    var dist = Math.abs(snap.x - enemy.x);
+    var toPlayer = snap.x >= enemy.x ? 1 : -1;
+    // Reading repeated big attacks, the AI holds a longer spacing
+    // where big pokes whiff and get punished.
+    var ideal = d.idealDist + Math.min(46, ai.readBig * 7);
+    var retreatDir = -toPlayer;
+    var cornered = (retreatDir < 0 && enemy.x < 125) || (retreatDir > 0 && enemy.x > VW - 125);
+
+    ai.wantBlock = Math.max(0, ai.wantBlock - dt);
+    ai.decideT -= dt;
+    ai.readCd = Math.max(0, ai.readCd - dt);
+    ai.antiAirCd = Math.max(0, ai.antiAirCd - dt);
+    ai.feintCd = Math.max(0, ai.feintCd - dt);
+    ai.juggleCd = Math.max(0, ai.juggleCd - dt);
+    // Adaptation memory fades over ~7 seconds of varied play.
+    var fade = Math.exp(-dt / 7);
+    ai.readSmall *= fade; ai.readBig *= fade;
+
+    // --- Perceived events (from the delayed snapshot only) ---
+    var attackStarted = snap.attacking && snap.atkSeq !== ai.lastSeenSeq;
+    var attackEnded = !snap.attacking && ai.prevSnapAttacking;
+    var snapDt = Math.max(0.001, snap.t - ai.prevSnapT);
+    var velToward = ((snap.x - ai.prevSnapX) / snapDt) * (-toPlayer);
+    var enteredThreat = dist < 195 && ai.prevDist >= 195;
+    ai.prevSnapAttacking = snap.attacking;
+    ai.prevSnapX = snap.x; ai.prevSnapT = snap.t; ai.prevDist = dist;
+
+    if (attackStarted) {
+      ai.lastSeenSeq = snap.atkSeq;
+      var seenDef = ATTACKS[snap.atkName];
+      if (seenDef) {
+        if (seenDef.type === 'big') ai.readBig += 1; else ai.readSmall += 1;
+        // Reactive guard, rolled once per perceived attack. A close
+        // small attack lands before this is even seen — that one has
+        // to be predicted (below), exactly like a human defender.
+        if (enemy.canAct() && enemy.grounded() && enemy.guardT <= 0 && ai.wantBlock <= 0 && dist < 260) {
+          var blockChance = Math.min(0.97, d.blockCh + aiAdaptBonus(seenDef.type));
+          // Big attacks telegraph longer, so they get guarded more.
+          if (seenDef.type === 'big') blockChance = Math.min(0.97, blockChance + 0.20);
+          if (seenDef.type === 'small' && dist > 152) blockChance *= d.spacingCh > 0.5 ? 0.2 : 0.65;
+          if (Math.random() < blockChance) aiGuard();
+        }
+      }
+    }
+
+    // --- Escape guard / reset: recovering from hitstun or knockdown
+    // close to a player who keeps pressing is when a human guards. ---
+    var wasDown = ai.prevEnemyState === 'hit' || ai.prevEnemyState === 'down';
+    ai.prevEnemyState = enemy.state;
+    if (wasDown && enemy.canAct() && enemy.grounded() && enemy.guardT <= 0 && dist < 205) {
+      var escapeChance = Math.min(0.97, d.escapeGuardCh + aiAdaptBonus('small'));
+      if (Math.random() < escapeChance) {
+        aiGuard();
+        ai.decideT = Math.max(ai.decideT, 0.3);
+      } else if (dist < 175 && Math.random() < d.resetCh) {
+        if (Math.random() < 0.5 && !cornered) startDash(enemy, retreatDir);
+        else doJump(enemy, retreatDir);
+        ai.decideT = Math.max(ai.decideT, 0.3);
+      }
+    }
+
+    // Scheduled guard press in the recoil tail (see applyHit): the
+    // buffer then carries the stance open the moment recoil ends.
+    if (ai.pendingGuardAt && game.time >= ai.pendingGuardAt) {
+      ai.pendingGuardAt = 0;
+      ai.wantBlock = 0.25;
+      ai.moveDir = 0;
+    }
+    // Counter: blocked the player's attack, strike back inside the window.
+    if (ai.counterAt && game.time >= ai.counterAt) {
+      ai.counterAt = 0;
+      if (enemy.counterT > 0) { ai.chainLeft = ai.counterType === 'small' ? 2 : 0; startCounter(enemy, ai.counterType); return; }
+    }
+    // While a counter press is pending the AI is committed to it —
+    // it holds position like a human waiting to strike back, instead
+    // of wandering off or starting something else mid-window.
+    if (ai.counterAt) { ai.moveDir = 0; return; }
+    // Big chain through a block: stage 1 was guarded, press again
+    // during recoil so stage 2 shoves/chips the turtling defender.
+    if (enemy.state === 'recoil' && enemy.blockChainNext && ai.chainLeft > 0 && !enemy.chainQueued) {
+      if (Math.random() < d.chainCh) enemy.chainQueued = 'big';
+      ai.chainLeft = 0;
+    }
+    // Chain follow-up: press the same button again to continue CCC / XX.
+    if (enemy.state === 'attack' && enemy.attack && ai.chainLeft > 0 && !enemy.chainQueued &&
+        enemy.stateT >= enemy.attack.activeEnd - 0.04) {
+      // Feint: stop the chain at small stage 2 and guard the mash that
+      // usually comes on recovery, instead of finishing into big recovery.
+      if (enemy.attackName === 'small2' && enemy.hasHit && ai.feintCd <= 0 &&
+          Math.random() < d.feintCh) {
+        ai.chainLeft = 0;
+        ai.feintCd = 3.5;
+        ai.plan = { kind: 'baitGuard', at: game.time + Math.max(0.05, enemy.attack.dur - enemy.stateT),
+                    until: game.time + 1.2 };
+      } else {
+        var cont = enemy.hasHit ? Math.random() < d.chainCh : Math.random() < d.whiffChainCh;
+        if (cont && tryChain(enemy, enemy.attack.type)) ai.chainLeft -= 1;
+        else ai.chainLeft = 0;
+      }
+    }
+    // Whiff punish: the player's active frames ended without touching
+    // the AI, so their recovery （後搖） is free damage — big2 above all.
+    if (snap.attacking && snap.atkName && ai.punishedSeq !== snap.atkSeq) {
+      var pDef = ATTACKS[snap.atkName];
+      if (pDef && snap.atkT >= pDef.activeEnd) {
+        ai.punishedSeq = snap.atkSeq;
+        if (enemy.canAct() && enemy.grounded() && enemy.guardT <= 0 &&
+            game.time >= ai.holdGuardUntil && dist < 300) {
+          var punishChance = d.whiffPunishCh;
+          if (snap.atkName === 'big2') punishChance = Math.min(1, punishChance + 0.12);
+          if (snap.atkName === 'big1') punishChance = Math.min(1, punishChance + 0.15);
+          if (snap.atkName === 'small1' || snap.atkName === 'small2') punishChance *= 0.55;
+          if (dist > 265) punishChance *= 0.4;
+          if (Math.random() < punishChance) {
+            ai.plan = null;
+            if (dist <= 128) aiStartChain('small');
+            else aiDashAttack('small', toPlayer);
+            return;
+          }
+        }
+      }
+    }
+    // Anti-air: player airborne and closing in — meet them with big2 kick.
+    if (snap.y > 70 && dist < 175 && enemy.canAct() && enemy.grounded() && ai.antiAirCd <= 0 &&
+        player.juggleT <= 0) {
+      ai.antiAirCd = 0.8;
+      if (Math.random() < d.antiAirCh) { ai.chainLeft = 0; ai.plan = null; ai.stats.big += 1; startAttack(enemy, 'big2'); return; }
+    }
+    // Juggle chase: the player is launched and floating — jump or
+    // dash in for the follow-up, more reliably on higher difficulty.
+    if (player.juggleT > 0.12 && enemy.canAct() && enemy.grounded() &&
+        enemy.guardT <= 0 && ai.juggleCd <= 0 && dist < 300) {
+      ai.juggleCd = 1.0;
+      var juggleCh = game.difficulty === 'hell' ? 0.92 :
+        game.difficulty === 'hard' ? 0.78 :
+        game.difficulty === 'normal' ? 0.52 : 0.28;
+      if (Math.random() < juggleCh) {
+        ai.stats.juggle += 1;
+        ai.plan = null;
+        if (dist < 175) {
+          doJump(enemy, toPlayer);
+          ai.plan = { kind: 'airAttack', at: game.time + 0.26, type: 'small', until: game.time + 0.7 };
+        } else {
+          aiDashAttack('small', toPlayer);
+        }
+        return;
+      }
+    }
+
+    // --- Plans (dash attack, delayed feint strike, guard-expiry bait) ---
+    if (ai.plan) {
+      var plan = ai.plan;
+      if (enemy.state === 'hit' || enemy.state === 'down' ||
+          enemy.state === 'recoil' || enemy.state === 'blockstun' ||
+          game.time > plan.until) {
+        ai.plan = null;
+      } else if ((plan.kind === 'dashAttack' || plan.kind === 'strike') &&
+                 game.time >= plan.at && enemy.canAct() && enemy.grounded() && enemy.guardT <= 0) {
+        ai.plan = null;
+        aiStartChain(plan.type);
+        return;
+      } else if (plan.kind === 'airAttack' && game.time >= plan.at &&
+                 enemy.canAct() && !enemy.grounded()) {
+        ai.plan = null;
+        ai.chainLeft = 0;
+        startAttack(enemy, plan.type === 'big' ? 'big1' : 'small1');
+        return;
+      } else if (plan.kind === 'baitGuard' && game.time >= plan.at &&
+                 enemy.canAct() && enemy.grounded() && enemy.guardT <= 0) {
+        ai.plan = null;
+        if (dist < 195) aiGuard();
+        return;
+      } else if (plan.kind === 'guardExpire' && snap.guardT <= 0.08 &&
+                 enemy.canAct() && enemy.grounded() && enemy.guardT <= 0) {
+        // The player's 0.75s guard stance is expiring: strike now.
+        ai.plan = null;
+        if (dist <= 128) aiStartChain(Math.random() < 0.6 ? 'small' : 'big');
+        else if (dist < 285) aiDashAttack('small', toPlayer);
+        return;
+      } else if (plan.kind === 'strike' || plan.kind === 'guardExpire') {
+        // Hold spacing while waiting — outside small range, inside dash range.
+        if (dist < ideal - 14 && !cornered) ai.moveDir = retreatDir;
+        else if (dist > ideal + 42) ai.moveDir = toPlayer;
+        else ai.moveDir = 0;
+      } else {
+        ai.moveDir = 0;
+      }
+    }
+
+    // --- Predictive guard: player rushing into threat range, or just
+    // finished an attack nearby and (by rhythm) about to press again. ---
+    if (!ai.plan && ai.readCd <= 0 && enemy.canAct() && enemy.grounded() &&
+        enemy.guardT <= 0 && ai.wantBlock <= 0 && dist > 85 && dist < 238 &&
+        (enteredThreat || velToward > 55 || attackEnded)) {
+      ai.readCd = game.difficulty === 'hell' ? 0.8 : 1.05;
+      var readChance = Math.min(0.95, d.readCh +
+        Math.max(aiAdaptBonus('small'), aiAdaptBonus('big')));
+      if (attackEnded) readChance = Math.min(0.95, readChance + 0.12);
+      if (Math.random() < readChance) { aiGuard(); return; }
+    }
+
+    // --- Decisions ---
+    if (ai.decideT <= 0 && enemy.canAct() && enemy.guardT <= 0 &&
+        game.time >= ai.holdGuardUntil && !ai.plan) {
+      ai.decideT = d.decide * (0.7 + Math.random() * 0.7);
+      ai.spacingOn = Math.random() < d.spacingCh;
+      var r = Math.random();
+      if (ai.readBig > 2 && dist < 235 && dist > 85 && Math.random() < 0.72) {
+        // Player keeps throwing big attacks: guard and counter them
+        // instead of attacking into the long-range poke.
+        aiGuard();
+      } else if (snap.guardT > 0.18 && dist < 255) {
+        // Player is guarding: big attacks shove and chip through the
+        // guard （震退削血）, so higher difficulties grind turtles down
+        // with XX instead of only baiting the guard expiry.
+        var bigVsGuardCh = game.difficulty === 'hell' ? 0.78 :
+          game.difficulty === 'hard' ? 0.62 :
+          game.difficulty === 'normal' ? 0.42 : 0.22;
+        if (dist < 218 && Math.random() < bigVsGuardCh) {
+          ai.moveDir = 0;
+          aiStartChain('big');
+        } else if (Math.random() < d.feintCh + 0.25) {
+          ai.plan = { kind: 'guardExpire', until: game.time + 1.35 };
+          ai.moveDir = dist < ideal && !cornered ? retreatDir : 0;
+        } else {
+          ai.moveDir = dist < ideal - 10 && !cornered ? retreatDir : 0;
+        }
+      } else if (dist > 300) {
+        ai.moveDir = toPlayer;
+        if (r < d.jumpCh) {
+          doJump(enemy, toPlayer);
+          ai.plan = { kind: 'airAttack', at: game.time + 0.34, type: 'small', until: game.time + 0.8 };
+        } else if (r < d.jumpCh + 0.14) startDash(enemy, toPlayer);
+      } else if (dist > ideal + 28) {
+        ai.moveDir = r < 0.86 ? toPlayer : 0;
+        if (dist < 272 && r < d.aggro * 0.55) {
+          // Edge range is big-attack territory: it reaches where
+          // small whiffs, so the AI pokes with it from out here.
+          aiDashAttack(Math.random() < (dist < 245 ? 0.55 : 0.35) ? 'big' : 'small', toPlayer);
+        } else if (r < d.jumpCh) {
+          doJump(enemy, toPlayer);
+          ai.plan = { kind: 'airAttack', at: game.time + 0.32, type: 'small', until: game.time + 0.8 };
+        } else if (r > 0.92) startDash(enemy, toPlayer);
+      } else if (dist < ideal - 28) {
+        // Close range: only step back if closer than closeDist (hell
+        // stays in your face); otherwise fight from here.
+        if (ai.spacingOn && !cornered && dist < d.closeDist && r < 0.74) {
+          ai.moveDir = retreatDir;
+        } else if (r < d.aggro) {
+          ai.moveDir = 0;
+          aiStartChain(Math.random() < 0.62 ? 'small' : 'big');
+        } else if (r < d.aggro + 0.18) {
+          aiGuard();
+        } else {
+          ai.moveDir = cornered ? 0 : retreatDir;
+        }
+      } else {
+        // In the spacing band: attack, feint-delay, retreat, or guard.
+        ai.moveDir = 0;
+        if (r < d.aggro) {
+          // In the spacing band, big attacks control the edge where
+          // small attacks whiff; close in, small stays the staple.
+          var atkType = Math.random() < (dist > 142 ? 0.34 : 0.60) ? 'small' : 'big';
+          if (ai.feintCd <= 0 && Math.random() < d.feintCh * 0.55) {
+            // Slow half-beat: hold, let an early guard expire, then strike.
+            ai.feintCd = 3.5;
+            ai.plan = { kind: 'strike', at: game.time + 0.38 + Math.random() * 0.28,
+                        type: atkType, until: game.time + 1.3 };
+          } else if (dist > 140 && Math.random() < 0.6) {
+            aiDashAttack(atkType, toPlayer);
+          } else {
+            aiStartChain(atkType);
+          }
+        } else if (r < d.aggro + 0.14) {
+          ai.moveDir = cornered ? 0 : retreatDir;
+        } else if (r < d.aggro + 0.24) {
+          aiGuard();
+        }
+      }
+    }
+    // Continuous spacing between decisions: don't drift farther than
+    // the spacing band, and only back off when closer than closeDist
+    // (hell presses in instead of retreating to edge range, where
+    // segment-baiting would give the player time to counter-counter).
+    if (!ai.plan && ai.spacingOn && enemy.canAct() && enemy.grounded() &&
+        enemy.guardT <= 0 && game.time >= ai.holdGuardUntil) {
+      if (dist < d.closeDist && !cornered && snap.state !== 'hit') ai.moveDir = retreatDir;
+      else if (dist > ideal + 58) ai.moveDir = toPlayer;
+    }
+    // Press on while the player is still in hitstun close by.
+    if (enemy.canAct() && enemy.grounded() && enemy.guardT <= 0 &&
+        game.time >= ai.holdGuardUntil && !ai.plan &&
+        snap.state === 'hit' && enemy.combo < 3 && dist < 125 &&
+        Math.random() < d.chainCh * dt * 2.4) {
+      aiStartChain(Math.random() < 0.65 ? 'small' : 'big');
+    }
+  }
+  function aiInput() {
+    return { move: ai.moveDir, block: ai.wantBlock > 0 };
+  }
+
+  function doJump(f, dir) {
+    if (!f.canAct() || !f.grounded()) return;
+    f.guardT = 0; f.blocking = false; f.guardQueued = false; f.guardBufferT = 0; f.counterT = 0; f.pendingCounterLevel = 0;
+    f.vy = 800;
+    f.vx = (dir || 0) * 235;
+    f.airAttacked = false;
+    f.jumpCutArmed = f.isPlayer; // release early = small jump, hold = big jump
+    SFX.jump();
+    for (var i = 0; i < 5; i++) spawnParticle(f.x + (Math.random() - 0.5) * 40, groundY - 4, (Math.random() - 0.5) * 90, -Math.random() * 40, 0.3, 'rgba(255,247,234,0.45)', 3);
+  }
+
+  /* ================= Round flow ================= */
+  var bannerEl = document.getElementById('banner');
+  var bannerText = document.getElementById('bannerText');
+  function showBanner(text, hold) {
+    bannerText.textContent = text;
+    bannerEl.classList.remove('show');
+    void bannerEl.offsetWidth;
+    bannerEl.classList.add('show');
+    if (hold) setTimeout(function () { bannerEl.classList.remove('show'); }, hold);
+  }
+  function hideBanner() { bannerEl.classList.remove('show'); }
+
+  function resetPositions() {
+    player.reset(VW * 0.30); enemy.reset(VW * 0.70);
+    player.hp = 100; enemy.hp = 100;
+    particles = []; floaters = []; afterimages = []; impactLines = [];
+    ai.moveDir = 0; ai.wantBlock = 0; ai.decideT = 0.4; ai.history = [];
+    ai.chainLeft = 0; ai.counterAt = 0; ai.holdGuardUntil = 0; ai.pendingGuardAt = 0;
+    ai.plan = null; ai.readSmall = 0; ai.readBig = 0;
+    ai.lastSeenSeq = 0; ai.punishedSeq = 0; ai.prevSnapAttacking = false;
+    ai.prevDist = 999; ai.readCd = 0; ai.antiAirCd = 0; ai.feintCd = 0; ai.juggleCd = 0;
+    ai.prevEnemyState = 'idle'; ai.spacingOn = false;
+    pressedQueue = [];
+    hideCombo(player); hideCombo(enemy);
+  }
+  function startMatch() {
+    ensureAudio();
+    if (gyro.wanted && !gyro.enabled) setGyro(true); // movement is the gyro
+    player.wins = 0; enemy.wins = 0;
+    game.round = 1;
+    document.getElementById('menuOverlay').hidden = true;
+    document.getElementById('resultOverlay').hidden = true;
+    document.getElementById('pauseOverlay').hidden = true;
+    game.paused = false;
+    startRound();
+  }
+  function rematch() { startMatch(); }
+  function startRound() {
+    resetPositions();
+    game.timer = 60; game.lastBeepSec = 99;
+    game.phase = 'intro'; game.phaseT = 0; game.slowmo = 1; game.hitstop = 0; game.flashT = 0;
+    showBanner('第 ' + game.round + ' 回合');
+    updateHUD(true);
+  }
+  function endRound(winner, byKO) {
+    if (game.phase !== 'fight') return;
+    game.phase = 'ko'; game.phaseT = 0;
+    winner.wins += 1;
+    var loser = opponentOf(winner);
+    if (!byKO) { loser.state = 'down'; loser.stateT = 0; loser.stunDur = 2; }
+    if (winner.canAct() || winner.state === 'attack') { /* keep pose briefly */ }
+    game.slowmo = byKO ? 0.22 : 0.5;
+    showBanner(byKO ? 'K.O.!' : '時間到');
+    if (byKO) { SFX.ko(); game.shake = Math.max(game.shake, 12); burst(loser.x, groundY - loser.y - 120, '#ffd23f', 34, 460, 5); }
+    updateHUD(true);
+  }
+  function finishRound() {
+    hideBanner();
+    game.slowmo = 1;
+    if (player.wins >= 2 || enemy.wins >= 2) {
+      game.phase = 'over';
+      var won = player.wins >= 2;
+      var winner = won ? player : enemy;
+      if (!winner.dead) { winner.state = 'win'; winner.stateT = 0; }
+      document.getElementById('resultTitle').textContent = won ? '你贏了！' : '電腦獲勝';
+      document.getElementById('resultTitle').style.color = won ? '#38b6ff' : '#ff5a5a';
+      document.getElementById('resultSub').textContent =
+        '最終比分 ' + player.wins + ' : ' + enemy.wins + '（' + DIFF[game.difficulty].label + '難度）' +
+        (won ? '，打得漂亮！' : '，再接再厲，換個打法試試。');
+      document.getElementById('resultOverlay').hidden = false;
+      if (won) SFX.win();
+    } else {
+      game.round += 1;
+      startRound();
+    }
+  }
+  function toMenu() {
+    game.phase = 'menu'; game.paused = false; game.slowmo = 1;
+    document.getElementById('resultOverlay').hidden = true;
+    document.getElementById('pauseOverlay').hidden = true;
+    document.getElementById('menuOverlay').hidden = false;
+    player.wins = 0; enemy.wins = 0;
+    game.round = 1; game.timer = 60;
+    resetPositions();
+    hideBanner();
+    updateHUD(true);
+  }
+  function togglePause() {
+    if (game.phase === 'menu' || game.phase === 'over') return;
+    ensureAudio();
+    game.paused = !game.paused;
+    document.getElementById('pauseOverlay').hidden = !game.paused;
+  }
+
+  /* ================= Combo UI ================= */
+  var comboEls = { true: document.getElementById('comboL'), false: document.getElementById('comboR') };
+  function showCombo(f) {
+    if (f.combo < 2) return;
+    var el = comboEls[f.isPlayer];
+    el.textContent = f.combo + ' 連擊！';
+    el.classList.add('show');
+    el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  }
+  function hideCombo(f) { comboEls[f.isPlayer].classList.remove('show'); }
+
+  /* ================= Fighter update ================= */
+  function updateFighter(f, ctrl, dt) {
+    var opp = opponentOf(f);
+    f.stateT += dt;
+    f.flash = Math.max(0, f.flash - dt);
+    if (f.counterT > 0) {
+      f.counterT = Math.max(0, f.counterT - dt);
+      if (f.counterT <= 0) f.pendingCounterLevel = 0; // window closed
+    }
+    f.guardT = Math.max(0, f.guardT - dt);
+    f.guardBufferT = Math.max(0, f.guardBufferT - dt);
+    f.juggleT = Math.max(0, f.juggleT - dt);
+    // Guard is a tap, not a hold: a fresh press buffers the stance.
+    // Pressed any time from your own attack's startup onward — before
+    // contact, during 被防硬直， whenever — the press queues explicitly
+    // (guardQueued) and the stance opens the instant you recover, no
+    // need to guess the tail of the recoil. If the attack hits or
+    // whiffs instead, the stance simply opens after recovery; if you
+    // chain into the next stage, the queue is discarded (greed keeps
+    // its punishment). Same rule for player and AI. Holding guard
+    // from before the attack never queues it — release and press.
+    var guardEdge = (ctrl.block && !f.prevBlockHeld) || f.guardPressQueued;
+    f.guardPressQueued = false;
+    if (guardEdge && game.phase === 'fight' &&
+        (f.state === 'attack' || f.state === 'recoil' || f.guardT <= 0.12)) {
+      if (f.state === 'attack' && f.attack) {
+        f.guardQueued = true;
+        f.guardBufferT = Math.max(f.guardBufferT,
+          Math.max(0, f.attack.dur - f.stateT) + 0.20);
+      } else if (f.state === 'recoil' || f.state === 'hit' || f.state === 'blockstun') {
+        f.guardQueued = true;
+        f.guardBufferT = Math.max(f.guardBufferT,
+          Math.max(0, (f.stunDur || 0.35) - f.stateT) + 0.15);
+      } else {
+        f.guardBufferT = f.busy() ? 0.70 : 0.30;
+      }
+    }
+    f.prevBlockHeld = !!ctrl.block;
+    f.invuln = Math.max(0, f.invuln - dt);
+    if (f.comboTimer > 0) {
+      f.comboTimer -= dt;
+      if (f.comboTimer <= 0) { f.combo = 0; hideCombo(f); }
+    }
+
+    var walkSpeed = f.isPlayer ? 262 : DIFF[game.difficulty].walk;
+
+    if (f.state === 'attack') {
+      var a = f.attack;
+      // forward lunge during startup/active
+      if (f.grounded() && f.stateT < a.activeEnd) f.x += f.facing * a.lunge * dt;
+      // glowing counter leaves a golden trail of afterimages + sparks
+      if (a.glow) {
+        f.trailT -= dt;
+        if (f.trailT <= 0) {
+          f.trailT = 0.032;
+          afterimages.push({ x: f.x, y: f.y, facing: f.facing, color: a.glowColor || '#ffd23f', pose: currentPose(f), life: 0.26, maxLife: 0.26 });
+          spawnParticle(f.x + (Math.random() - 0.5) * 70, groundY - f.y - 40 - Math.random() * 140,
+            -f.facing * (40 + Math.random() * 90), -30 - Math.random() * 70, 0.34, a.glowColor || '#ffe259', 4);
+        }
+      }
+      // queued chain press cancels recovery into the next stage
+      if (f.chainQueued && a.next && f.stateT >= a.activeEnd - 0.02) {
+        startAttack(f, a.next, { chain: true });
+      } else if (f.stateT >= a.dur) {
+        // brief grace: pressing again right after still continues the chain
+        f.lastChain = a.next ? { type: a.type, next: a.next, until: game.time + 0.22 } : null;
+        f.state = 'idle'; f.stateT = 0; f.attack = null; f.attackName = null; f.chainQueued = null;
+      }
+    } else if (f.state === 'hit' || f.state === 'blockstun' || f.state === 'recoil') {
+      if (f.stateT >= (f.stunDur || 0.35) && f.grounded()) {
+        f.state = 'idle'; f.stateT = 0;
+        opp.combo = 0; hideCombo(opp); // recovered: the string is over
+        // Buffered big-chain stage 2 fires the moment recoil ends.
+        if (f.chainQueued && f.blockChainNext && game.phase === 'fight') {
+          startAttack(f, f.blockChainNext, { chain: true });
+        }
+        f.blockChainNext = null;
+      }
+    } else if (f.state === 'down') {
+      if (f.stateT >= (f.stunDur || 0.85) && !f.dead && game.phase === 'fight') {
+        f.state = 'idle'; f.stateT = 0; f.invuln = 0.45;
+      }
+    } else if (f.canAct() && game.phase === 'fight') {
+      // facing
+      if (f.grounded()) f.facing = opp.x >= f.x ? 1 : -1;
+      f.blocking = f.grounded() && (f.guardT > 0 || f.counterT > 0);
+      if (f.dashT > 0) {
+        f.dashT -= dt;
+        f.x += f.dashDir * 560 * dt;
+        afterimages.push({ x: f.x, y: f.y, facing: f.facing, color: f.color, pose: currentPose(f), life: 0.22, maxLife: 0.22 });
+      } else if (f.blocking) {
+        f.state = 'block';
+      } else if (ctrl.move !== 0) {
+        if (f.grounded()) {
+          f.state = 'walk';
+          f.x += ctrl.move * walkSpeed * dt;
+          f.walkPhase += dt * 11 * Math.max(0.45, Math.abs(ctrl.move));
+        } else {
+          f.x += ctrl.move * walkSpeed * 0.55 * dt;
+        }
+      } else {
+        f.state = f.grounded() ? 'idle' : 'air';
+      }
+      if (!f.grounded() && f.state !== 'attack') f.state = 'air';
+    } else {
+      if ((f.state === 'walk' || f.state === 'block') && game.phase !== 'fight') f.state = 'idle';
+    }
+
+    // Buffered guard press activates the stance as soon as acting is
+    // possible (covers pressing guard during recoil/recovery).
+    if (game.phase === 'fight' && f.canAct() && f.grounded() && f.dashT <= 0 &&
+        f.guardBufferT > 0 && f.guardT <= 0) {
+      f.guardT = GUARD_TIME;
+      f.guardBufferT = 0; f.guardQueued = false;
+      f.state = 'block'; f.stateT = 0;
+    }
+    // Blocking = guard stance up, or counter window still open.
+    f.blocking = game.phase === 'fight' && f.grounded() &&
+      (f.guardT > 0 || f.counterT > 0) &&
+      f.state !== 'attack' && f.state !== 'recoil' && f.state !== 'hit' &&
+      f.state !== 'down' && f.state !== 'ko';
+    if (f.blocking && f.canAct()) f.state = 'block';
+    else if (f.state === 'block' && !f.blocking) f.state = f.grounded() ? 'idle' : 'air';
+
+    // knockback velocity decay
+    if (Math.abs(f.vx) > 1) {
+      f.x += f.vx * dt;
+      f.vx *= Math.pow(0.0018, dt); // fast decay
+      if (f.grounded() && Math.abs(f.vx) < 24) f.vx = 0;
+    }
+    // variable jump height: releasing jump early cuts the rise (small jump)
+    if (f.isPlayer && f.jumpCutArmed && !input.jump && f.vy > 300) {
+      f.vy = 300; f.jumpCutArmed = false;
+    }
+    // gravity (launched fighters float a little so the juggle
+    // follow-up window is humanly reactable)
+    if (f.y > 0 || f.vy > 0) {
+      f.y += f.vy * dt;
+      f.vy -= (f.juggleT > 0 ? 1150 : 2100) * dt;
+      if (f.y <= 0) {
+        f.y = 0;
+        var hard = f.vy < -520;
+        f.vy = 0; f.airAttacked = false; f.jumpCutArmed = false;
+        if (hard || f.state === 'ko' || f.dead) {
+          for (var i = 0; i < 10; i++) spawnParticle(f.x + (Math.random() - 0.5) * 70, groundY - 3, (Math.random() - 0.5) * 180, -Math.random() * 70, 0.4, 'rgba(255,240,214,0.6)', 4);
+          if (f.state === 'hit' && !f.dead) { f.state = 'down'; f.stateT = 0; f.stunDur = 0.55; }
+        }
+        if (f.state === 'air') { f.state = 'idle'; f.stateT = 0; }
+      }
+    }
+    clampX(f);
+  }
+
+  function separateBodies() {
+    if (player.dead || enemy.dead) return;
+    var dx = enemy.x - player.x;
+    var minD = 50;
+    if (Math.abs(dx) < minD && Math.abs(player.y - enemy.y) < 90) {
+      var push = (minD - Math.abs(dx)) / 2 * (dx >= 0 ? 1 : -1);
+      player.x -= push; enemy.x += push;
+      clampX(player); clampX(enemy);
+    }
+  }
+
+  function updateFx(dt) {
+    var i;
+    for (i = particles.length - 1; i >= 0; i--) {
+      var p = particles[i];
+      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.grav || 0) * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (i = floaters.length - 1; i >= 0; i--) {
+      floaters[i].life -= dt; floaters[i].y -= 62 * dt;
+      if (floaters[i].life <= 0) floaters.splice(i, 1);
+    }
+    for (i = afterimages.length - 1; i >= 0; i--) {
+      afterimages[i].life -= dt;
+      if (afterimages[i].life <= 0) afterimages.splice(i, 1);
+    }
+    for (i = impactLines.length - 1; i >= 0; i--) {
+      impactLines[i].life -= dt;
+      if (impactLines[i].life <= 0) impactLines.splice(i, 1);
+    }
+  }
+
+  /* ================= Main update ================= */
+  function update(rawDt) {
+    game.time += rawDt;
+    if (game.paused) return;
+
+    game.flashT = Math.max(0, game.flashT - rawDt);
+    if (game.hitstop > 0) {
+      game.hitstop -= rawDt;
+      game.shake *= Math.pow(0.0001, rawDt);
+      gyro.prevTilt = gyroTilt();
+      updateFx(rawDt * 0.25);
+      updateHUD(false);
+      return;
+    }
+    var dt = rawDt * game.slowmo;
+
+    if (game.phase === 'intro') {
+      game.phaseT += rawDt;
+      fighters.forEach(function (f) { updateFighter(f, { move: 0, block: false }, dt); });
+      if (game.phaseT >= 1.05 && game.phaseT - rawDt < 1.05) { showBanner('開打！', 480); SFX.fight(); }
+      if (game.phaseT >= 1.35) { game.phase = 'fight'; ai.decideT = 0.25; }
+    } else if (game.phase === 'fight') {
+      game.timer -= dt;
+      var sec = Math.ceil(game.timer);
+      if (sec <= 5 && sec >= 1 && sec !== game.lastBeepSec) { game.lastBeepSec = sec; SFX.beep(); }
+      if (game.timer <= 0) {
+        game.timer = 0;
+        if (player.hp === enemy.hp) { // draw: both score, or replay if match point tied
+          player.wins += 1; enemy.wins += 1;
+          game.phase = 'ko'; game.phaseT = 0; game.slowmo = 0.5;
+          showBanner('平手');
+          updateHUD(true);
+        } else {
+          endRound(player.hp > enemy.hp ? player : enemy, false);
+        }
+      }
+
+      // Player queued actions with a short input buffer. Priority:
+      // counter (inside the glowing window) > chain next stage > fresh move.
+      pressedQueue = pressedQueue.filter(function (q) {
+        return game.time - q.t < (q.act === 'dash' ? 0.55 : 0.35);
+      });
+      if (pressedQueue.length) {
+        var act = pressedQueue[0].act;
+        if (act === 'small' || act === 'big') {
+          if (player.counterT > 0 && player.grounded() &&
+              (player.state === 'blockstun' || player.blocking || player.canAct())) {
+            pressedQueue.shift();
+            startCounter(player, act);
+          } else if (player.state === 'attack') {
+            if (tryChain(player, act)) pressedQueue.shift();
+            else if (game.time - pressedQueue[0].t > 0.20) pressedQueue.shift(); // stale mash
+          } else if (player.state === 'recoil' && player.blockChainNext && act === 'big') {
+            pressedQueue.shift();
+            player.chainQueued = 'big'; // XX stage 2 through the block
+          } else if (player.canAct()) {
+            pressedQueue.shift();
+            if (player.lastChain && player.lastChain.type === act && game.time <= player.lastChain.until) {
+              startAttack(player, player.lastChain.next, { chain: true });
+            } else {
+              startAttack(player, act === 'small' ? 'small1' : 'big1');
+            }
+          }
+        } else if (act === 'dash') {
+          // Buffered like the attacks: pressed during your own
+          // attack/recovery it fires the moment you can act (XX
+          // chase — the window covers a full small-attack recovery),
+          // and a press mid-dash is discarded so mashing can't
+          // chain dashes. Pressed while getting hit it expires
+          // quickly instead of dashing on its own after hitstun.
+          var dashAge = game.time - pressedQueue[0].t;
+          if (player.dashT > 0) pressedQueue.shift();
+          else if (player.canAct() && player.grounded()) {
+            pressedQueue.shift();
+            startDash(player, dashDirection());
+          } else if ((player.state === 'attack' || player.state === 'recoil')
+              ? dashAge > 0.50 : dashAge > 0.18) pressedQueue.shift();
+        } else if (act === 'jump') {
+          if (player.canAct() && player.grounded()) {
+            pressedQueue.shift();
+            var jdir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+            if (!jdir && Math.abs(gyroMove()) > 0.35) jdir = Math.sign(gyroMove());
+            doJump(player, jdir);
+          }
+        } else {
+          pressedQueue.shift();
+        }
+      }
+      updateAI(dt);
+      gyroFlickCheck(dt);
+      var pMove = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      if (!pMove) pMove = gyroMove(); // analog tilt when no button held
+      updateFighter(player, { move: pMove, block: input.block }, dt);
+      updateFighter(enemy, aiInput(), dt);
+      separateBodies();
+      checkMeleeHit(player, enemy);
+      checkMeleeHit(enemy, player);
+    } else if (game.phase === 'ko') {
+      game.phaseT += rawDt;
+      fighters.forEach(function (f) { updateFighter(f, { move: 0, block: false }, dt); });
+      if (game.phaseT > 1.15) game.slowmo = Math.min(1, game.slowmo + rawDt * 1.4);
+      if (game.phaseT >= 2.3) finishRound();
+    } else { // menu / over: idle animation only
+      fighters.forEach(function (f) { updateFighter(f, { move: 0, block: false }, dt); });
+      pressedQueue = [];
+    }
+    updateFx(dt);
+    game.shake *= Math.pow(0.0001, rawDt);
+    if (game.shake < 0.05) game.shake = 0;
+    updateHUD(false);
+  }
+
+  /* ================= Poses per state ================= */
+  function currentPose(f) {
+    var t = game.time;
+    switch (f.state) {
+      case 'walk': {
+        var p = clonePose(POSE.idle);
+        var s = Math.sin(f.walkPhase), c = Math.cos(f.walkPhase);
+        p[0][1] += Math.abs(c) * 5; p[1][1] += Math.abs(c) * 5; p[2][1] += Math.abs(c) * 5;
+        p[7] = [s * 26, 46]; p[8] = [s * 40, Math.max(2, -c * 16 + 8)];
+        p[9] = [-s * 26, 46]; p[10] = [-s * 40, Math.max(2, c * 16 + 8)];
+        p[3] = [22 - s * 12, 118]; p[4] = [36 - s * 16, 132];
+        p[5] = [-8 + s * 12, 116]; p[6] = [8 + s * 16, 128];
+        return p;
+      }
+      case 'block': case 'blockstun': {
+        var bp = clonePose(POSE.block);
+        if (f.state === 'blockstun') { var sh = Math.sin(f.stateT * 60) * 2.5; bp.forEach(function (pt) { pt[0] += sh; }); }
+        return bp;
+      }
+      case 'air': return clonePose(POSE.jump);
+      case 'hit': {
+        // hitstun （僵直）: body shudders, fading as the stun wears off
+        var hp2 = clonePose(f.grounded() ? POSE.hit : POSE.hitAir);
+        var remain = Math.max(0, 1 - f.stateT / Math.max(0.1, f.stunDur || 0.35));
+        var sh2 = Math.sin(f.stateT * 85) * 3.2 * remain;
+        hp2.forEach(function (pt) { pt[0] += sh2; });
+        return hp2;
+      }
+      case 'recoil': {
+        // 被防硬直： strike pose recoils back, shuddering, unable to guard
+        var rp = blendPose(POSE[f.recoilPose] || POSE.punch, POSE.hit,
+          easeOut(Math.min(1, f.stateT / 0.16)));
+        var rsh = Math.sin(f.stateT * 70) * 2.4 * Math.max(0, 1 - f.stateT / Math.max(0.1, f.stunDur || 0.5));
+        rp.forEach(function (pt) { pt[0] += rsh; });
+        return rp;
+      }
+      case 'down': case 'ko': return clonePose(POSE.down);
+      case 'win': {
+        var wp = clonePose(POSE.win);
+        var bounce = Math.abs(Math.sin(t * 5)) * 14;
+        wp.forEach(function (pt) { pt[1] += bounce; });
+        return wp;
+      }
+      case 'attack': {
+        var a = f.attack, st = f.stateT;
+        var wind = POSE[a.poseW] || POSE.punchW;
+        var strike = POSE[a.poseS] || POSE.punch;
+        if (st < a.startup) return blendPose(POSE.idle, wind, easeOut(st / a.startup));
+        if (st < a.activeEnd) {
+          var k = Math.min(1, (st - a.startup) / Math.max(0.05, (a.activeEnd - a.startup) * 0.55));
+          return blendPose(wind, strike, easeOut(k));
+        }
+        var rec = (st - a.activeEnd) / Math.max(0.05, a.dur - a.activeEnd);
+        return blendPose(strike, POSE.idle, easeInOut(Math.min(1, rec)));
+      }
+      default: { // idle breathing
+        var ip = clonePose(POSE.idle);
+        var br = Math.sin(t * 2.6 + (f.isPlayer ? 0 : 1.7));
+        ip[0][1] += br * 2.2; ip[1][1] += br * 3.4; ip[2][1] += br * 3.8;
+        ip[3][1] += br * 4; ip[4][1] += br * 5; ip[5][1] += br * 3; ip[6][1] += br * 4;
+        return ip;
+      }
+    }
+  }
+
+  /* ================= Drawing ================= */
+  function drawBackground() {
+    var sky, i, x, y;
+    if (game.stage === 'sunset') {
+      sky = ctx.createLinearGradient(0, 0, 0, groundY);
+      sky.addColorStop(0, '#33235e'); sky.addColorStop(0.45, '#a03d63');
+      sky.addColorStop(0.75, '#e86a4e'); sky.addColorStop(1, '#ffb35c');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, VW, VH);
+      // sun
+      var sunX = VW * 0.5, sunY = groundY - VH * 0.30, sunR = Math.min(VW, VH) * 0.16;
+      var glow = ctx.createRadialGradient(sunX, sunY, sunR * 0.4, sunX, sunY, sunR * 2.6);
+      glow.addColorStop(0, 'rgba(255,214,120,0.85)'); glow.addColorStop(1, 'rgba(255,150,80,0)');
+      ctx.fillStyle = glow; ctx.fillRect(sunX - sunR * 2.6, sunY - sunR * 2.6, sunR * 5.2, sunR * 5.2);
+      ctx.fillStyle = '#ffd97a';
+      ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2); ctx.fill();
+      // clouds
+      ctx.fillStyle = 'rgba(90,40,80,0.45)';
+      [[0.16, 0.16, 90], [0.78, 0.12, 110], [0.62, 0.30, 70], [0.28, 0.34, 60]].forEach(function (c) {
+        var cx = VW * c[0] + Math.sin(game.time * 0.05 + c[0] * 9) * 8, cy = VH * c[1];
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, c[2], c[2] * 0.20, 0, 0, Math.PI * 2);
+        ctx.ellipse(cx + c[2] * 0.5, cy + 6, c[2] * 0.7, c[2] * 0.16, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      // far mountains
+      ctx.fillStyle = '#5b2a4e';
+      ctx.beginPath(); ctx.moveTo(0, groundY);
+      var peaks = [0.06, 0.20, 0.34, 0.52, 0.68, 0.84, 1.0];
+      peaks.forEach(function (px, idx) {
+        ctx.lineTo(VW * px, groundY - VH * (idx % 2 ? 0.10 : 0.22));
+        ctx.lineTo(VW * (px + 0.07), groundY - VH * 0.06);
+      });
+      ctx.lineTo(VW, groundY); ctx.closePath(); ctx.fill();
+      // birds
+      ctx.strokeStyle = 'rgba(40,16,40,0.8)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      for (i = 0; i < 5; i++) {
+        x = ((VW * (0.12 + i * 0.17) + game.time * 14) % (VW + 60)) - 30;
+        y = VH * (0.14 + (i % 3) * 0.05) + Math.sin(game.time * 3 + i * 2) * 4;
+        var flap = Math.sin(game.time * 9 + i * 1.6) * 5;
+        ctx.beginPath();
+        ctx.moveTo(x - 9, y - flap); ctx.quadraticCurveTo(x - 3, y + 3, x, y);
+        ctx.quadraticCurveTo(x + 3, y + 3, x + 9, y - flap);
+        ctx.stroke();
+      }
+      drawGround('#6e3348', '#4a2136', '#ffb35c');
+    } else if (game.stage === 'night') {
+      sky = ctx.createLinearGradient(0, 0, 0, groundY);
+      sky.addColorStop(0, '#05081f'); sky.addColorStop(0.6, '#101c4a'); sky.addColorStop(1, '#24356e');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, VW, VH);
+      // stars
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      for (i = 0; i < 70; i++) {
+        var sx = (i * 137.5) % VW, sy = (i * 89.3) % (groundY * 0.75);
+        var tw = 0.4 + 0.6 * Math.abs(Math.sin(game.time * 1.6 + i));
+        ctx.globalAlpha = tw;
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+      // moon
+      var mx = VW * 0.80, my = VH * 0.17, mr = Math.min(VW, VH) * 0.085;
+      var mglow = ctx.createRadialGradient(mx, my, mr * 0.5, mx, my, mr * 3.2);
+      mglow.addColorStop(0, 'rgba(220,232,255,0.5)'); mglow.addColorStop(1, 'rgba(180,200,255,0)');
+      ctx.fillStyle = mglow; ctx.fillRect(mx - mr * 3.2, my - mr * 3.2, mr * 6.4, mr * 6.4);
+      ctx.fillStyle = '#eef3ff';
+      ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(190,205,235,0.8)';
+      [[-0.3, -0.15, 0.18], [0.25, 0.3, 0.13], [0.1, -0.4, 0.1]].forEach(function (c) {
+        ctx.beginPath(); ctx.arc(mx + c[0] * mr, my + c[1] * mr, c[2] * mr, 0, Math.PI * 2); ctx.fill();
+      });
+      // city skyline (two layers)
+      drawSkyline(groundY, VH * 0.30, '#0d1433', 7, true);
+      drawSkyline(groundY, VH * 0.20, '#080d24', 13, true);
+      drawGround('#1a2247', '#111736', '#7dd7ff');
+    } else { // bamboo
+      sky = ctx.createLinearGradient(0, 0, 0, groundY);
+      sky.addColorStop(0, '#cdeecb'); sky.addColorStop(0.55, '#8fd49a'); sky.addColorStop(1, '#5da86f');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, VW, VH);
+      var gx = VW * 0.22, gy = VH * 0.16, gr = Math.min(VW, VH) * 0.11;
+      var gglow = ctx.createRadialGradient(gx, gy, gr * 0.3, gx, gy, gr * 3);
+      gglow.addColorStop(0, 'rgba(255,250,200,0.9)'); gglow.addColorStop(1, 'rgba(255,250,200,0)');
+      ctx.fillStyle = gglow; ctx.fillRect(gx - gr * 3, gy - gr * 3, gr * 6, gr * 6);
+      ctx.fillStyle = '#fff7c4';
+      ctx.beginPath(); ctx.arc(gx, gy, gr, 0, Math.PI * 2); ctx.fill();
+      drawBamboo(VH * 0.62, 'rgba(46,110,66,0.55)', 26, 9);
+      drawBamboo(VH * 0.80, 'rgba(30,84,50,0.8)', 40, 7);
+      // drifting leaves
+      ctx.fillStyle = 'rgba(60,140,80,0.75)';
+      for (i = 0; i < 12; i++) {
+        x = ((i * 173 + game.time * 26) % (VW + 40)) - 20;
+        y = (i * 97 + game.time * 17) % Math.max(60, groundY - 40);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(game.time * 2 + i);
+        ctx.beginPath(); ctx.ellipse(0, 0, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      drawGround('#3d7a4e', '#2a5738', '#d9f2c2');
+    }
+  }
+  function drawSkyline(baseY, maxH, color, seed, windows) {
+    ctx.fillStyle = color;
+    var bw = 64, n = Math.ceil(VW / bw) + 1;
+    for (var i = 0; i < n; i++) {
+      var h = maxH * (0.35 + 0.65 * frac(Math.sin(i * seed * 12.9898) * 43758.5453));
+      var x = i * bw - 10;
+      ctx.fillRect(x, baseY - h, bw - 8, h);
+      if (windows) {
+        for (var wy = baseY - h + 12; wy < baseY - 12; wy += 18) {
+          for (var wx = x + 8; wx < x + bw - 16; wx += 15) {
+            var on = frac(Math.sin(wx * 3.7 + wy * 9.1 + seed) * 24634.6) > 0.45;
+            ctx.fillStyle = on ? 'rgba(255,214,120,0.9)' : 'rgba(120,150,220,0.18)';
+            ctx.fillRect(wx, wy, 7, 9);
+          }
+        }
+        ctx.fillStyle = color;
+      }
+    }
+  }
+  function frac(v) { return v - Math.floor(v); }
+  function drawBamboo(height, color, spacing, width) {
+    ctx.fillStyle = color;
+    var n = Math.ceil(VW / spacing) + 1;
+    for (var i = 0; i < n; i++) {
+      var x = i * spacing + frac(Math.sin(i * 7.3) * 100) * 18;
+      var h = height * (0.75 + 0.35 * frac(Math.sin(i * 3.1) * 57));
+      var sway = Math.sin(game.time * 0.9 + i * 1.3) * 4;
+      ctx.save();
+      ctx.translate(x, groundY);
+      ctx.transform(1, 0, sway / Math.max(1, h), 1, 0, 0);
+      ctx.fillRect(-width / 2, -h, width, h);
+      ctx.fillRect(-width / 2 - 1.5, -h * 0.66, width + 3, 4);
+      ctx.fillRect(-width / 2 - 1.5, -h * 0.36, width + 3, 4);
+      // leaves
+      for (var l = 0; l < 4; l++) {
+        var ly = -h + l * h * 0.14;
+        ctx.beginPath();
+        ctx.ellipse((l % 2 ? 20 : -20), ly, 24, 5, (l % 2 ? -0.5 : 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+  function drawGround(topColor, botColor, lineColor) {
+    var g = ctx.createLinearGradient(0, groundY, 0, VH);
+    g.addColorStop(0, topColor); g.addColorStop(1, botColor);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, groundY, VW, VH - groundY);
+    // arena platform
+    ctx.fillStyle = 'rgba(255,247,234,0.10)';
+    ctx.beginPath();
+    ctx.moveTo(VW * 0.04, groundY + 6); ctx.lineTo(VW * 0.96, groundY + 6);
+    ctx.lineTo(VW * 0.995, VH - 8); ctx.lineTo(VW * 0.005, VH - 8);
+    ctx.closePath(); ctx.fill();
+    // plank lines in perspective
+    ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 2;
+    for (var i = 0; i <= 10; i++) {
+      var px = VW * (0.06 + i * 0.088);
+      ctx.beginPath(); ctx.moveTo(px, groundY + 6);
+      ctx.lineTo(VW * 0.5 + (px - VW * 0.5) * 1.28, VH - 8); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(0, groundY + 34); ctx.lineTo(VW, groundY + 34); ctx.stroke();
+    // center emblem
+    ctx.strokeStyle = 'rgba(255,247,234,0.28)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(VW / 2, groundY + 40, 74, 15, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(VW / 2, groundY + 40, 40, 8, 0, 0, Math.PI * 2); ctx.stroke();
+    // ground line
+    ctx.fillStyle = lineColor;
+    ctx.globalAlpha = 0.85;
+    ctx.fillRect(0, groundY - 2, VW, 4);
+    ctx.globalAlpha = 1;
+  }
+
+  function limb(a, b, c, width, color) {
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.stroke();
+  }
+  function drawStick(pose, x, yAbove, facing, color, dark, alpha, flash, glow) {
+    var baseY = groundY - yAbove;
+    function T(pt) { return [x + pt[0] * facing, baseY - pt[1]]; }
+    var hip = T(pose[0]), chest = T(pose[1]), head = T(pose[2]);
+    var eF = T(pose[3]), hF = T(pose[4]), eB = T(pose[5]), hB = T(pose[6]);
+    var kF = T(pose[7]), fF = T(pose[8]), kB = T(pose[9]), fB = T(pose[10]);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (glow) { ctx.shadowColor = typeof glow === 'string' ? glow : 'rgba(255,210,63,0.95)'; ctx.shadowBlur = 26; }
+    var body = flash ? '#ffffff' : color;
+    var shade = flash ? '#ffe9a8' : dark;
+    // back limbs (darker)
+    limb(chest, eB, hB, 10, shade);
+    limb(hip, kB, fB, 11, shade);
+    // torso
+    ctx.strokeStyle = body; ctx.lineWidth = 13; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(hip[0], hip[1]); ctx.lineTo(chest[0], chest[1]); ctx.stroke();
+    // belt
+    ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(hip[0] - 9 * facing, hip[1] + 3); ctx.lineTo(hip[0] + 9 * facing, hip[1] - 3);
+    ctx.stroke();
+    // front limbs
+    limb(hip, kF, fF, 11.5, body);
+    limb(chest, eF, hF, 10.5, body);
+    // gloves
+    ctx.fillStyle = flash ? '#fff' : color;
+    [hF, hB].forEach(function (h) {
+      ctx.beginPath(); ctx.arc(h[0], h[1], 10.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,247,234,0.85)'; ctx.lineWidth = 2.4; ctx.stroke();
+    });
+    // shoes
+    ctx.fillStyle = '#fff7ea';
+    [fF, fB].forEach(function (ft) {
+      ctx.beginPath(); ctx.ellipse(ft[0] + 5 * facing, ft[1] - 1, 12, 6, 0, 0, Math.PI * 2); ctx.fill();
+    });
+    // head
+    ctx.fillStyle = flash ? '#fff' : '#fff3df';
+    ctx.strokeStyle = body; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(head[0], head[1], 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // headband + tails
+    ctx.strokeStyle = color; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.arc(head[0], head[1] - 3, 20, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    var flutter = Math.sin(game.time * 10 + x * 0.02) * 5;
+    ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(head[0] - 18 * facing, head[1] - 10);
+    ctx.quadraticCurveTo(head[0] - 34 * facing, head[1] - 4 + flutter, head[0] - 44 * facing, head[1] + 8 + flutter);
+    ctx.stroke();
+    // eye (determined slant)
+    ctx.strokeStyle = '#241a2e'; ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(head[0] + 3 * facing, head[1] - 3);
+    ctx.lineTo(head[0] + 13 * facing, head[1] + 1);
+    ctx.stroke();
+    ctx.fillStyle = '#241a2e';
+    ctx.beginPath(); ctx.arc(head[0] + 10 * facing, head[1] + 4, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawFighter(f) {
+    // shadow
+    var shScale = Math.max(0.35, 1 - f.y / 420);
+    ctx.fillStyle = 'rgba(10,5,20,0.38)';
+    ctx.beginPath();
+    ctx.ellipse(f.x, groundY + 12, 46 * shScale, 9 * shScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Block shield — colored by counter chain level while the counter
+    // window is open (gold 反擊， cyan 反上反， magenta 3連反， ...),
+    // bigger and brighter each level. The bright arc drains as the
+    // 0.75s guard stance (or the counter window) runs out.
+    if ((f.blocking || f.state === 'blockstun' || f.counterT > 0) && game.phase === 'fight') {
+      var gold = f.counterT > 0;
+      var shieldLvl = Math.max(1, f.pendingCounterLevel || 1);
+      var pulse = gold ? 74 + Math.min(24, (shieldLvl - 1) * 7) + Math.sin(game.time * 26) * 7 : 74;
+      var shieldRGB = gold ? chainRGB(shieldLvl) : '125,215,255';
+      ctx.strokeStyle = 'rgba(' + shieldRGB + ',' + (gold ? 0.95 : 0.75) + ')';
+      ctx.fillStyle = 'rgba(' + shieldRGB + ',' + (gold ? Math.min(0.34, 0.20 + (shieldLvl - 1) * 0.05) : 0.13) + ')';
+      ctx.lineWidth = gold ? 5 + Math.min(4, (shieldLvl - 1) * 1.2) : 3.5;
+      if (gold) { ctx.shadowColor = 'rgba(' + shieldRGB + ',0.9)'; ctx.shadowBlur = 20 + (shieldLvl - 1) * 8; }
+      ctx.beginPath();
+      ctx.arc(f.x + f.facing * 14, groundY - f.y - 100, pulse, -1.25, 1.25, f.facing < 0);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.arc(f.x + f.facing * 14, groundY - f.y - 100, pulse, 0, Math.PI * 2);
+      ctx.fill();
+      // draining timer arc around the shield
+      var remain = gold ? f.counterT / COUNTER_WINDOW : f.guardT / GUARD_TIME;
+      if (remain > 0) {
+        ctx.strokeStyle = 'rgba(255,247,234,0.9)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(f.x + f.facing * 14, groundY - f.y - 100, pulse + 9,
+          -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, remain));
+        ctx.stroke();
+      }
+    }
+    // Queued guard: a faint cyan arc while the press is buffered
+    // during attack/recoil, so the player can see the input landed
+    // and the stance will open the instant the stun ends.
+    if (f.guardQueued && game.phase === 'fight' &&
+        (f.state === 'attack' || f.state === 'recoil')) {
+      ctx.save();
+      ctx.globalAlpha = 0.35 + 0.25 * Math.sin(game.time * 18);
+      ctx.strokeStyle = 'rgba(125,249,255,0.9)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([7, 7]);
+      ctx.beginPath();
+      ctx.arc(f.x + f.facing * 14, groundY - f.y - 100, 66, -1.25, 1.25, f.facing < 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // AI windup telegraph: a growing "!" over the head during startup so
+    // the player can open guard on reaction instead of guessing.
+    if (!f.isPlayer && f.state === 'attack' && f.attack && !f.attack.counter &&
+        f.stateT < f.attack.startup && game.phase === 'fight') {
+      var wk = f.stateT / Math.max(0.05, f.attack.startup);
+      var wy = groundY - f.y - 224 - wk * 10;
+      ctx.save();
+      ctx.globalAlpha = 0.35 + 0.65 * wk;
+      ctx.font = '900 ' + Math.round(26 + wk * 16) + 'px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,10,30,0.8)';
+      ctx.strokeText('!', f.x, wy);
+      ctx.fillStyle = f.attack.type === 'big' ? '#ff7b39' : '#ffe259';
+      ctx.fillText('!', f.x, wy);
+      ctx.restore();
+    }
+    // Counter telegraph: while the AI's counter window is open and it
+    // has committed to countering, a pulsing gold "!" plus chevrons
+    // pointing at the player warn that the counter is coming — press
+    // guard now and the buffer carries it through the recoil. During
+    // the counter's step-in travel the chevrons keep flashing in the
+    // direction of travel so the incoming strike is readable.
+    var counterWarn = !f.isPlayer && game.phase === 'fight' &&
+      ((f.counterT > 0 && ai.counterAt > 0) ||
+       (f.state === 'attack' && f.attack && f.attack.counter && f.stateT < f.attack.startup));
+    if (counterWarn) {
+      var pulseK = 0.5 + 0.5 * Math.sin(game.time * 30);
+      var warnY = groundY - f.y - 238;
+      ctx.save();
+      ctx.globalAlpha = 0.55 + 0.45 * pulseK;
+      ctx.font = '900 ' + Math.round(34 + pulseK * 10) + 'px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(20,10,30,0.85)';
+      ctx.strokeText('!', f.x, warnY);
+      ctx.fillStyle = '#ffd23f';
+      ctx.fillText('!', f.x, warnY);
+      // direction chevrons toward the opponent
+      ctx.strokeStyle = 'rgba(255,210,63,' + (0.5 + 0.5 * pulseK) + ')';
+      ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      for (var ci = 0; ci < 2; ci++) {
+        var cx = f.x + f.facing * (44 + ci * 22 + pulseK * 6);
+        var cy2 = groundY - f.y - 118;
+        ctx.beginPath();
+        ctx.moveTo(cx - f.facing * 9, cy2 - 15);
+        ctx.lineTo(cx + f.facing * 9, cy2);
+        ctx.lineTo(cx - f.facing * 9, cy2 + 15);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // counter aura: halo + expanding ring while the counter flies,
+    // colored and scaled by chain level （連反層數越高光效越強）
+    var countering = f.state === 'attack' && f.attack && f.attack.glow;
+    if (countering) {
+      var cy = groundY - f.y - 100;
+      var auraLvl = f.attack.counterLevel || 1;
+      var auraRGB = chainRGB(auraLvl);
+      var haloR = 128 + Math.min(72, (auraLvl - 1) * 24);
+      var halo = ctx.createRadialGradient(f.x, cy, 8, f.x, cy, haloR);
+      halo.addColorStop(0, 'rgba(' + auraRGB + ',' + Math.min(0.8, 0.55 + (auraLvl - 1) * 0.08) + ')');
+      halo.addColorStop(0.55, 'rgba(' + auraRGB + ',' + Math.min(0.5, 0.28 + (auraLvl - 1) * 0.07) + ')');
+      halo.addColorStop(1, 'rgba(' + auraRGB + ',0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(f.x, cy, haloR, 0, Math.PI * 2); ctx.fill();
+      var ringK = Math.min(1, f.stateT / 0.30);
+      ctx.strokeStyle = 'rgba(' + auraRGB + ',' + (0.9 * (1 - ringK)) + ')';
+      ctx.lineWidth = (5 + Math.min(6, (auraLvl - 1) * 2)) * (1 - ringK) + 1;
+      ctx.beginPath();
+      ctx.ellipse(f.x, groundY - f.y + 8, 30 + ringK * 105, 8 + ringK * 26, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Juggle prompt: launched fighter flashes inside a green ring
+    // with bouncing chevrons while the follow-up window is open.
+    if (f.juggleT > 0 && game.phase === 'fight') {
+      var jPulse = 0.5 + 0.5 * Math.sin(game.time * 24);
+      var jx = f.x, jy = groundY - f.y - 104;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(134,239,172,' + (0.55 + 0.45 * jPulse) + ')';
+      ctx.lineWidth = 4 + jPulse * 2;
+      ctx.shadowColor = 'rgba(74,222,128,0.9)'; ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.ellipse(jx, jy, 62 + jPulse * 8, 92 + jPulse * 10, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(134,239,172,0.95)';
+      ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      var bounce = Math.sin(game.time * 10) * 6;
+      [-1, 1].forEach(function (side) {
+        var ax = jx + side * 84, ay = jy - 58 + bounce;
+        ctx.beginPath();
+        ctx.moveTo(ax - 13, ay - 13); ctx.lineTo(ax, ay + 4); ctx.lineTo(ax + 13, ay - 13);
+        ctx.stroke();
+      });
+      ctx.font = '900 24px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(10,40,20,0.85)';
+      ctx.strokeText('追擊！', jx, jy - 112 + bounce);
+      ctx.fillStyle = '#86efac';
+      ctx.fillText('追擊！', jx, jy - 112 + bounce);
+      ctx.restore();
+    }
+    // invuln blink after knockdown get-up
+    var alpha = (f.invuln > 0 && Math.floor(game.time * 14) % 2 === 0) ? 0.45 : 1;
+    drawStick(currentPose(f), f.x, f.y, f.facing, f.color, f.dark, alpha, f.flash > 0,
+      countering ? (f.attack.glowColor || '#ffd23f') : false);
+    // hitstun stars circling the head （僵直）
+    if ((f.state === 'hit' || f.state === 'blockstun' || f.state === 'recoil') && game.phase === 'fight') {
+      var hy = groundY - f.y - 202;
+      ctx.fillStyle = '#ffe259';
+      ctx.strokeStyle = 'rgba(180,83,9,0.9)'; ctx.lineWidth = 1.6;
+      for (var s = 0; s < 3; s++) {
+        var ang = game.time * 7 + s * (Math.PI * 2 / 3);
+        var sx = f.x + Math.cos(ang) * 30, sy = hy + Math.sin(ang) * 8;
+        ctx.beginPath();
+        for (var p = 0; p < 10; p++) {
+          var rr = p % 2 ? 3.4 : 8, aa = -Math.PI / 2 + p * Math.PI / 5 + game.time * 3;
+          var px = sx + Math.cos(aa) * rr, py = sy + Math.sin(aa) * rr;
+          if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+    }
+  }
+
+  // Ground range indicator under the player's feet, pointing the way
+  // they face: blue line = small-attack reach with a gold edge zone
+  // at its tail, fainter orange line below = big-attack reach. The
+  // edge segment glows (with a 邊緣！ prompt) while the opponent's
+  // center stands inside it — throw the segment bait now. Drawn at
+  // ground level after the fighters so it stays readable over the
+  // shadows without covering bodies or the fight itself.
+  function drawRangeIndicator() {
+    if (game.phase !== 'fight' && game.phase !== 'intro') return;
+    if (player.dead || enemy.dead || !player.grounded()) return;
+    var dir = player.facing;
+    var gap = (enemy.x - player.x) * dir;
+    var foeGrounded = enemy.grounded() && enemy.state !== 'down' && enemy.state !== 'ko';
+    var inSmall = foeGrounded && gap >= 0 && gap <= RANGE_IND.small;
+    var inEdge = inSmall && gap >= RANGE_IND.small - RANGE_IND.edge;
+    var inBigOnly = foeGrounded && !inSmall && gap > RANGE_IND.small && gap <= RANGE_IND.big;
+    var x0 = player.x + dir * 14;
+    var xEdge = player.x + dir * (RANGE_IND.small - RANGE_IND.edge);
+    var xSmall = player.x + dir * RANGE_IND.small;
+    var xBig = player.x + dir * RANGE_IND.big;
+    var yS = groundY + 17, yB = groundY + 29;
+    var pulse = 0.5 + 0.5 * Math.sin(game.time * 16);
+    ctx.save();
+    ctx.lineCap = 'round';
+    // big-attack line: fainter, brightens in the big-only band
+    ctx.strokeStyle = inBigOnly ? 'rgba(255,140,60,0.9)' : 'rgba(255,140,60,0.30)';
+    ctx.lineWidth = inBigOnly ? 5 : 4;
+    if (inBigOnly) { ctx.shadowColor = 'rgba(255,140,60,0.9)'; ctx.shadowBlur = 10 + pulse * 8; }
+    ctx.beginPath(); ctx.moveTo(x0, yB); ctx.lineTo(xBig, yB); ctx.stroke();
+    ctx.shadowBlur = 0;
+    // small-attack line, base segment
+    ctx.strokeStyle = (inSmall && !inEdge) ? 'rgba(110,205,255,0.95)' : 'rgba(56,182,255,0.45)';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(x0, yS); ctx.lineTo(xEdge, yS); ctx.stroke();
+    // edge zone tail: gold, glowing while the opponent stands in it
+    ctx.strokeStyle = inEdge ? 'rgba(255,226,89,' + (0.85 + pulse * 0.15) + ')' : 'rgba(255,210,63,0.45)';
+    ctx.lineWidth = inEdge ? 8 : 6;
+    if (inEdge) { ctx.shadowColor = 'rgba(255,210,63,0.95)'; ctx.shadowBlur = 14 + pulse * 12; }
+    ctx.beginPath(); ctx.moveTo(xEdge, yS); ctx.lineTo(xSmall, yS); ctx.stroke();
+    ctx.shadowBlur = 0;
+    // end ticks so the exact reach point is unambiguous
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = inEdge ? 'rgba(255,226,89,0.95)' : 'rgba(255,210,63,0.55)';
+    ctx.beginPath(); ctx.moveTo(xSmall, yS - 7); ctx.lineTo(xSmall, yS + 7); ctx.stroke();
+    ctx.strokeStyle = inBigOnly ? 'rgba(255,160,80,0.95)' : 'rgba(255,140,60,0.45)';
+    ctx.beginPath(); ctx.moveTo(xBig, yB - 6); ctx.lineTo(xBig, yB + 6); ctx.stroke();
+    // tiny reach labels at the tips
+    ctx.font = '900 12px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(20,10,30,0.7)';
+    ctx.strokeText('小', xSmall, yS - 10);
+    ctx.fillStyle = inEdge ? '#ffe259' : 'rgba(160,220,255,0.9)';
+    ctx.fillText('小', xSmall, yS - 10);
+    ctx.strokeText('大', xBig, yB - 9);
+    ctx.fillStyle = inBigOnly ? '#ffb37a' : 'rgba(255,170,110,0.75)';
+    ctx.fillText('大', xBig, yB - 9);
+    if (inEdge) {
+      ctx.font = '900 ' + Math.round(17 + pulse * 3) + 'px "Noto Sans TC", sans-serif';
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(60,35,0,0.85)';
+      var lx = (xEdge + xSmall) / 2, ly = yS - 26;
+      ctx.strokeText('邊緣！', lx, ly);
+      ctx.fillStyle = '#ffe259';
+      ctx.fillText('邊緣！', lx, ly);
+    }
+    ctx.restore();
+  }
+
+  function render() {
+    var cw = canvas.width / DPR, ch = canvas.height / DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    var scale = Math.min(cw / VW, ch / VH);
+    var ox = (cw - VW * scale) / 2, oy = (ch - VH * scale) / 2;
+    ctx.fillStyle = '#14101f';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.scale(scale, scale);
+    ctx.beginPath(); ctx.rect(0, 0, VW, VH); ctx.clip();
+    if (game.shake > 0) {
+      ctx.translate((Math.random() - 0.5) * 2 * game.shake, (Math.random() - 0.5) * 2 * game.shake);
+    }
+    drawBackground();
+    afterimages.forEach(function (a) {
+      drawStick(a.pose, a.x, a.y, a.facing, a.color, a.color, 0.30 * (a.life / a.maxLife), false);
+    });
+    // draw the one behind first (lower y drawn last feels in front)
+    var order = player.y > enemy.y ? [enemy, player] : [player, enemy];
+    order.forEach(drawFighter);
+    drawRangeIndicator();
+    // impact lines
+    ctx.lineCap = 'round';
+    impactLines.forEach(function (l) {
+      var k = l.life / l.maxLife;
+      ctx.strokeStyle = 'rgba(255,240,190,' + (0.95 * k) + ')';
+      ctx.lineWidth = 4 * k + 1;
+      ctx.beginPath();
+      ctx.moveTo(l.x + Math.cos(l.a) * 8, l.y + Math.sin(l.a) * 8);
+      ctx.lineTo(l.x + Math.cos(l.a) * l.len, l.y + Math.sin(l.a) * l.len);
+      ctx.stroke();
+    });
+    particles.forEach(function (p) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    // damage floaters
+    floaters.forEach(function (fl) {
+      ctx.globalAlpha = Math.min(1, fl.life / (fl.maxLife * 0.55));
+      ctx.font = '900 ' + fl.size + 'px "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(20,10,30,0.75)';
+      ctx.strokeText(fl.text, fl.x, fl.y);
+      ctx.fillStyle = fl.color;
+      ctx.fillText(fl.text, fl.x, fl.y);
+    });
+    ctx.globalAlpha = 1;
+    // golden flash when a counter fires
+    if (game.flashT > 0) {
+      ctx.fillStyle = 'rgba(255,214,80,' + Math.min(0.34, game.flashT * 1.7) + ')';
+      ctx.fillRect(0, 0, VW, VH);
+    }
+    // vignette
+    var vg = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.55, VW / 2, VH / 2, Math.max(VW, VH) * 0.78);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,4,24,0.34)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
+    ctx.restore();
+  }
+
+  /* ================= HUD ================= */
+  var els = {
+    hpL: document.getElementById('hpL'), hpR: document.getElementById('hpR'),
+    ghostL: document.getElementById('ghostL'), ghostR: document.getElementById('ghostR'),
+    timer: document.getElementById('timer'), round: document.getElementById('roundLabel'),
+    smallBtn: document.getElementById('smallBtn'),
+    blockBtn: document.getElementById('blockBtn'),
+    dashBtn: document.getElementById('dashBtn'),
+    bigBtn: document.getElementById('bigBtn'),
+    chain: document.getElementById('chainCounter'),
+    pips: [document.getElementById('pipL0'), document.getElementById('pipL1'),
+           document.getElementById('pipR0'), document.getElementById('pipR1')]
+  };
+  var lastTimerText = '';
+  var lastChainLvl = 0;
+  function updateHUD(force) {
+    els.hpL.style.transform = 'scaleX(' + Math.max(0, player.hp / 100) + ')';
+    els.hpR.style.transform = 'scaleX(' + Math.max(0, enemy.hp / 100) + ')';
+    els.ghostL.style.transform = 'scaleX(' + Math.max(0, player.hp / 100) + ')';
+    els.ghostR.style.transform = 'scaleX(' + Math.max(0, enemy.hp / 100) + ')';
+    els.blockBtn.classList.toggle('guard-queued',
+      game.phase === 'fight' && player.guardQueued &&
+      (player.state === 'attack' || player.state === 'recoil'));
+    var counterReady = player.counterT > 0 && game.phase === 'fight';
+    var counter2Ready = counterReady && player.pendingCounterLevel === 2;
+    var counter3Ready = counterReady && player.pendingCounterLevel >= 3;
+    els.smallBtn.classList.toggle('counter-ready', counterReady && !counter2Ready && !counter3Ready);
+    els.bigBtn.classList.toggle('counter-ready', counterReady && !counter2Ready && !counter3Ready);
+    els.smallBtn.classList.toggle('counter2-ready', counter2Ready);
+    els.bigBtn.classList.toggle('counter2-ready', counter2Ready);
+    els.smallBtn.classList.toggle('counter3-ready', counter3Ready);
+    els.bigBtn.classList.toggle('counter3-ready', counter3Ready);
+    var juggleReady = enemy.juggleT > 0 && game.phase === 'fight' && !counterReady;
+    els.smallBtn.classList.toggle('juggle-ready', juggleReady);
+    els.bigBtn.classList.toggle('juggle-ready', juggleReady);
+    els.dashBtn.classList.toggle('juggle-ready', juggleReady); // dash in and strike
+    // Live chain counter: highest counter level currently in play
+    // (a counter flying, or a counter window open on either side).
+    var chainLvl = 0;
+    if (game.phase === 'fight') {
+      [player, enemy].forEach(function (f) {
+        if (f.counterT > 0) chainLvl = Math.max(chainLvl, f.pendingCounterLevel || 0);
+        if (f.state === 'attack' && f.attack && f.attack.counter) {
+          chainLvl = Math.max(chainLvl, f.attack.counterLevel || 0);
+        }
+      });
+    }
+    if (chainLvl !== lastChainLvl) {
+      lastChainLvl = chainLvl;
+      els.chain.textContent = chainLvl >= 2 ? chainLabel(chainLvl) : '';
+      els.chain.classList.toggle('show', chainLvl >= 2);
+      els.chain.classList.toggle('lv3', chainLvl === 3);
+      els.chain.classList.toggle('lv4', chainLvl >= 4);
+    }
+    if (gyro.enabled) {
+      var gt = gyroTilt();
+      gyroEls.tiltDot.style.transform =
+        'translateX(' + (Math.max(-30, Math.min(30, gt)) * 2.7) + 'px)';
+      gyroEls.tiltDot.classList.toggle('active', Math.abs(gt) > 4);
+      gyroEls.tiltDot.classList.toggle('dashzone', Math.abs(gt) >= 26);
+      gyroEls.tiltBar.classList.toggle('flash', performance.now() < gyro.dashFlashUntil);
+    }
+    var t = String(Math.max(0, Math.ceil(game.timer)));
+    if (force || t !== lastTimerText) {
+      lastTimerText = t;
+      els.timer.textContent = t;
+      els.timer.classList.toggle('low', game.timer <= 10 && game.phase === 'fight');
+      els.round.textContent = '第 ' + game.round + ' 回合';
+      els.pips[0].classList.toggle('on', player.wins >= 1);
+      els.pips[1].classList.toggle('on', player.wins >= 2);
+      els.pips[2].classList.toggle('on', enemy.wins >= 1);
+      els.pips[3].classList.toggle('on', enemy.wins >= 2);
+    }
+  }
+
+  /* ================= UI wiring ================= */
+  document.getElementById('diffSeg').addEventListener('click', function (e) {
+    var btn = e.target.closest('button'); if (!btn) return;
+    ensureAudio();
+    game.difficulty = btn.getAttribute('data-diff');
+    this.querySelectorAll('button').forEach(function (b) { b.classList.toggle('sel', b === btn); });
+    document.getElementById('aiName').textContent = '電腦 · ' + DIFF[game.difficulty].label;
+  });
+  document.getElementById('stageSeg').addEventListener('click', function (e) {
+    var btn = e.target.closest('button'); if (!btn) return;
+    ensureAudio();
+    game.stage = btn.getAttribute('data-stage');
+    this.querySelectorAll('button').forEach(function (b) { b.classList.toggle('sel', b === btn); });
+  });
+  document.getElementById('startBtn').addEventListener('click', startMatch);
+  document.getElementById('rematchBtn').addEventListener('click', rematch);
+  document.getElementById('menuBtn').addEventListener('click', toMenu);
+  document.getElementById('pauseBtn').addEventListener('click', togglePause);
+  document.getElementById('resumeBtn').addEventListener('click', togglePause);
+  document.getElementById('restartBtn').addEventListener('click', function () { game.paused = false; startMatch(); });
+  document.getElementById('quitBtn').addEventListener('click', toMenu);
+  var soundBtn = document.getElementById('soundBtn');
+  soundBtn.addEventListener('click', function () {
+    ensureAudio();
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? '音效開' : '音效關';
+    if (soundOn) SFX.beep();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && game.phase === 'fight' && !game.paused) togglePause();
+  });
+
+  /* ================= Boot / loop ================= */
+  resize();
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(wrap);
+  window.addEventListener('resize', resize);
+  resetPositions();
+  updateHUD(true);
+
+  var lastTs = performance.now();
+  function frame(ts) {
+    var dt = Math.min(0.05, (ts - lastTs) / 1000);
+    lastTs = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // Small handle for automated verification of game state.
+  window.__stickFight = { game: game, player: player, enemy: enemy, startMatch: startMatch, gyro: gyro, gyroFeed: gyroFeed, gyroMove: gyroMove, pressAction: pressAction, releaseAction: releaseAction, startAttack: startAttack, applyHit: applyHit, input: input, attacks: ATTACKS, diff: DIFF, ai: ai, update: update, startCounter: startCounter, tryChain: tryChain, guardTime: GUARD_TIME, counterWindow: COUNTER_WINDOW, chainLabel: chainLabel, chainColor: chainColor, rangeInd: RANGE_IND, dashDirection: dashDirection, startDash: startDash };
+})();
+</script>
+</body>
+</html>
